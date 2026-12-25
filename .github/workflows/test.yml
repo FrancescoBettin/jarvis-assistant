@@ -14,7 +14,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # L'installer vero: senza risposte la configurazione si ferma alla prima domanda
       - if: runner.os == 'macOS'
         run: bash installa.sh < /dev/null
