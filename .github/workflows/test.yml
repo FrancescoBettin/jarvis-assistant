@@ -75,6 +75,9 @@ jobs:
           merge-multiple: true
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" programmi/*
-          --repo "$GITHUB_REPOSITORY" --title "Jarvis $GITHUB_REF_NAME" --generate-notes
+        run: |  # nomi senza spazi: il README li scarica con un link fisso
+          cd programmi
+          mv "Installa Jarvis.exe" Installa-Jarvis.exe
+          mv "Installa Jarvis.dmg" Installa-Jarvis.dmg
+          gh release create "$GITHUB_REF_NAME" Installa-Jarvis.exe Installa-Jarvis.dmg \
+            --repo "$GITHUB_REPOSITORY" --title "Jarvis $GITHUB_REF_NAME" --generate-notes

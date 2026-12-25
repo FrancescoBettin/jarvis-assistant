@@ -4,20 +4,21 @@ Assistente personale in italiano, senza costi: usa modelli gratuiti. Pannello co
 
 ## Installazione
 
-Dalle [release](https://github.com/FrancescoBettin/jarvis-assistant/releases/latest) scarica il programma e aprilo:
+| Il tuo computer | Scarica |
+| --- | --- |
+| Windows 10 o 11, processore Intel o AMD | **[Installa-Jarvis.exe](https://github.com/FrancescoBettin/jarvis-assistant/releases/latest/download/Installa-Jarvis.exe)** |
+| Mac con processore Apple (M1 o successivo), macOS 14 o successivo | **[Installa-Jarvis.dmg](https://github.com/FrancescoBettin/jarvis-assistant/releases/latest/download/Installa-Jarvis.dmg)** |
 
-- **Windows** 10 o 11, processore Intel o AMD: `Installa Jarvis.exe`;
-- **Mac** con processore Apple e macOS 14 o successivo: `Installa Jarvis.dmg`.
+1. Scarica il programma e aprilo. Su Mac, nella finestra che compare fai doppio clic su "Installa Jarvis".
+2. La prima volta il sistema avvisa, perché il programma non è firmato: un certificato è a pagamento.
+   - **Windows**: "Ulteriori informazioni", poi "Esegui comunque".
+   - **Mac**: chiudi l'avviso, apri Impostazioni di Sistema, "Privacy e sicurezza", e in fondo premi "Apri comunque".
+3. Premi "Installa" e segui le pagine: dicono cosa fare, dove andare e quale chiave incollare, e provano ogni chiave
+   prima di salvarla. Serve almeno quella di Groq o di Gemini, gratuite; il resto si può saltare.
+4. Alla fine compare l'icona sulla scrivania e Jarvis si accende. Per svegliarlo: "Svegliati Jarvis".
 
-Installa tutto, poi guida una pagina alla volta: cosa fare, dove andare, quale chiave incollare. Ogni chiave viene
-provata prima di essere salvata. Alla fine mette l'icona sulla scrivania e accende Jarvis. Per aggiornarlo o cambiare
-qualcosa si riapre lo stesso programma, nella versione più recente: chiavi e dati restano.
-
-Il programma non è firmato, perché un certificato è a pagamento, quindi la prima volta il sistema avvisa. Su Windows:
-"Ulteriori informazioni", poi "Esegui comunque". Su Mac: dopo il primo tentativo, Impostazioni di Sistema, "Privacy e
-sicurezza", "Apri comunque".
-
-Per disinstallarlo: spegni Jarvis e cancella la sua cartella e le icone.
+Servono circa 7 GB liberi. Per aggiornarlo o cambiare qualcosa, scarica di nuovo il programma e riaprilo: chiavi e dati
+restano. Per disinstallarlo, spegni Jarvis e cancella la sua cartella e le icone.
 
 ### Dal terminale
 
