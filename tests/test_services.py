@@ -4,9 +4,10 @@ import asyncio
 import imaplib
 import json
 from contextlib import suppress
-from datetime import date
+from datetime import date, datetime
 from email.message import EmailMessage
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import httpx2
 import numpy as np
@@ -90,10 +91,11 @@ def serve_calendar(monkeypatch):
 
 
 async def test_agenda_expands_repetitions(serve_calendar):
+    meeting = datetime(2026, 12, 28, 9, 30, tzinfo=ZoneInfo("Europe/Rome")).astimezone()
     events = await serve_calendar().events(date(2026, 12, 25), 7)
     assert [(e["data"], e["giorno"], e["ora"], e["titolo"]) for e in events] == [
         ("2026-12-25", "venerdì", "tutto il giorno", "Montagna"),  # iniziata il giorno prima
-        ("2026-12-28", "lunedì", "09:30", "Riunione"),
+        ("2026-12-28", "lunedì", f"{meeting:%H:%M}", "Riunione"),
     ]
     assert await serve_calendar().events(date(2026, 12, 21), 1) == []  # saltata
 

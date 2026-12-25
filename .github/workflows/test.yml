@@ -27,7 +27,11 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           uv sync --locked
           uv run ruff check
-          uv run pytest -q
+          # I test falliti compaiono anche nella pagina della prova
+          uv run pytest -q | tee test.log || {
+            grep -E '^(FAILED|ERROR)' test.log | sed 's/^/::error::/'
+            exit 1
+          }
       - name: Modelli vocali
         shell: bash
         run: |
