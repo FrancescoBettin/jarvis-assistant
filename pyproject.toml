@@ -1,0 +1,54 @@
+[project]
+name = "jarvis"
+version = "0.1.0"
+description = "Assistente personale vocale in italiano"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"  # kokoro-onnx (TTS, step 2) non supporta ancora la 3.14
+dependencies = [
+    "av>=19.1",
+    "faster-whisper>=1.2.1",
+    "httpx2",
+    "icalendar>=7.3,<8",
+    "kokoro-onnx>=0.6.1",
+    "numpy>=2.5.5",
+    "nvidia-cublas-cu12>=12,<12.9.3 ; sys_platform == 'win32'",
+    "nvidia-cuda-runtime-cu12>=12,<13 ; sys_platform == 'win32'",
+    "nvidia-cudnn-cu12>=9,<10 ; sys_platform == 'win32'",
+    "nvidia-cufft-cu12>=11,<12 ; sys_platform == 'win32'",
+    "nvidia-ml-py>=13.620.70",
+    "onnxruntime-gpu>=1.26,<1.27 ; sys_platform == 'win32'",  # l'ultima serie provata con CUDA 12
+    "openai>=3.76,<4",
+    "psutil",
+    "pydantic>=2.14.4",
+    "python-dotenv",
+    "recurring-ical-events>=3.10,<4",
+    "sounddevice>=0.5.6",
+    "starlette>=1.11,<2",
+    "uvicorn>=0.58,<1",
+]
+
+[project.scripts]
+jarvis = "jarvis.cli:main"
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio", "ruff"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+# kokoro-onnx e faster-whisper chiedono onnxruntime, che si sovrapporrebbe a onnxruntime-gpu
+override-dependencies = ["onnxruntime ; sys_platform != 'win32'"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+ignore = ["ASYNC110"]  # tasto e scheda audio si possono solo interrogare a intervalli

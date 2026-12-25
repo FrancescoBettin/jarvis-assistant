@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#020b17">
+<title>Jarvis</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="phone.css">
+<script type="module" src="phone.js"></script>
+</head>
+<body data-state="offline">
+<canvas id="reactor" aria-hidden="true"></canvas>
+
+<header>
+  <button type="button" id="mute"></button>
+  <button type="button" id="reset">Nuova conversazione</button>
+</header>
+
+<h1 id="name"></h1>
+<button type="button" id="core" aria-label="Parla con Jarvis"></button>
+<p id="status" role="status"></p>
+
+<main class="scroll">
+  <section id="weather" class="hud" aria-label="Meteo" hidden></section>
+  <section id="reasoning" class="hud" aria-label="Ragionamento" hidden></section>
+  <section id="agenda" class="hud" aria-label="Agenda" hidden></section>
+  <section id="birthdays" class="hud" aria-label="Compleanni" hidden></section>
+  <section id="reminders" class="hud" aria-label="Promemoria" hidden></section>
+  <section id="mail" class="hud" aria-label="Posta importante" hidden></section>
+  <section id="notes" class="hud" aria-label="Appunti" hidden></section>
+  <section class="hud chat">
+    <h2>Conversazione</h2>
+    <div id="turns" aria-live="polite"></div>
+  </section>
+</main>
+
+<form id="ask">
+  <input id="question" aria-label="Scrivi a Jarvis" placeholder="Scrivi a Jarvis" maxlength="4000" autocomplete="off" enterkeyhint="send">
+  <button type="submit">Invia</button>
+</form>
+</body>
+</html>

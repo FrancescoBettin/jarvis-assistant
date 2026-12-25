@@ -1,0 +1,35 @@
+name: Test
+
+on: [push, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # L'installer vero: senza risposte la configurazione si ferma alla prima domanda
+      - if: runner.os == 'macOS'
+        run: bash installa.sh < /dev/null
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: $null | powershell -NoProfile -ExecutionPolicy Bypass -File installa.ps1
+      - name: Test
+        shell: bash
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv sync --locked
+          uv run ruff check
+          uv run pytest -q
+      - name: Modelli vocali
+        shell: bash
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          uv run jarvis --prepara

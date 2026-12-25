@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body data-state="offline">
+<canvas id="reactor" aria-hidden="true"></canvas>
+
+<nav class="strip" aria-label="Giorni">
+  <ol id="month"></ol>
+  <button type="button" id="to-today" hidden>Oggi</button>
+</nav>
+<div id="peek" class="hud" role="status" hidden></div>
+
+<section id="calendar" class="hud" aria-labelledby="calendar-title" popover>
+  <header>
+    <button type="button" id="calendar-before" aria-label="Mese precedente">‹</button>
+    <h2 id="calendar-title"></h2>
+    <button type="button" id="calendar-after" aria-label="Mese successivo">›</button>
+    <button type="button" id="calendar-close" aria-label="Chiudi">✕</button>
+  </header>
+  <div id="calendar-days"></div>
+  <div id="calendar-day" aria-live="polite"></div>
+</section>
+
+<aside class="widgets" aria-label="Informazioni">
+  <section class="hud">
+    <time id="clock" class="clock"></time>
+    <button type="button" id="today" title="Apri il calendario"><span id="date"></span></button>
+  </section>
+  <section id="weather" class="hud" hidden></section>
+  <section id="system" class="hud" hidden></section>
+  <section id="services" class="hud" aria-label="Servizi collegati" hidden></section>
+</aside>
+
+<main class="stage">
+  <h1 id="name"></h1>
+  <select id="model" aria-label="Modello" title="Modello preferito"></select>
+  <p id="backup" role="status" hidden></p>
+  <div id="core"></div>
+  <p id="status" role="status"></p>
+  <button type="button" id="wake" hidden>Accendi</button>
+</main>
+
+<section class="talk" aria-label="Conversazione">
+  <div class="news">
+    <section id="reasoning" class="hud" aria-label="Ragionamento" hidden></section>
+    <section id="agenda" class="hud" aria-label="Agenda" hidden></section>
+    <section id="birthdays" class="hud" aria-label="Compleanni" hidden></section>
+    <section id="reminders" class="hud" aria-label="Promemoria" hidden></section>
+    <section id="mail" class="hud" aria-label="Posta importante" hidden></section>
+    <section id="notes" class="hud" aria-label="Appunti" hidden></section>
+  </div>
+  <section class="hud chat">
+    <h2>Conversazione</h2>
+    <div id="turns" class="scroll" aria-live="polite"></div>
+  </section>
+</section>
+
+<footer>
+  <form id="ask">
+    <input id="question" aria-label="Scrivi a Jarvis" placeholder="Scrivi a Jarvis" maxlength="4000" autocomplete="off">
+    <button type="submit">Invia</button>
+  </form>
+  <button type="button" id="hold">Tieni premuto per parlare</button>
+  <div class="settings">
+    <button type="button" id="reset" class="icon" aria-label="Nuova conversazione" title="Nuova conversazione">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM12 7.5v6M9 10.5h6"/></svg>
+    </button>
+    <button type="button" id="listen" class="icon" aria-label="Ascolto">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 4l16 16"/></svg>
+    </button>
+    <button type="button" id="voice" class="icon" aria-label="Voce">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6.5 9H3v6h3.5l4.5 4zM15 9a4.2 4.2 0 0 1 0 6M17.8 6.2a8.2 8.2 0 0 1 0 11.6"/><path class="slash" d="M4 4l16 16"/></svg>
+    </button>
+    <button type="button" id="power" class="icon" popovertarget="power-menu" aria-label="Spegni, riavvia o chiudi" title="Spegni, riavvia o chiudi">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>
+    </button>
+    <div id="power-menu" popover>
+      <button type="button" id="close">Chiudi <small>Spegne Jarvis, la schermata resta</small></button>
+      <button type="button" id="restart">Riavvia <small>Spegne e riaccende Jarvis</small></button>
+      <button type="button" id="shutdown">Spegni <small>Spegne Jarvis e chiude la schermata</small></button>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

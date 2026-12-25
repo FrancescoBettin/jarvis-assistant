@@ -1,0 +1,69 @@
+/* Il telefono: colori e testi sono quelli del pannello, cambia la disposizione */
+@import "style.css";
+
+html { overscroll-behavior: none; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: max(10px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
+  -webkit-tap-highlight-color: transparent;
+}
+
+header { display: flex; justify-content: space-between; }
+
+header button {
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: var(--mist);
+  font-size: 15px;
+}
+
+/* Il reattore si tocca: il disegno è sul canvas, qui c'è solo l'area sensibile */
+#core {
+  flex: none;
+  align-self: center;
+  width: min(80vw, 40dvh);
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#name { margin: 0; font-size: 22px; }
+#core:disabled { opacity: 1; }
+#status { margin: 6px 0 14px; font-size: 18px; }
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 0;
+  /* Il testo sfuma dove scorre via, invece di tagliarsi di netto */
+  mask-image: linear-gradient(transparent, #000 18px, #000 calc(100% - 18px), transparent);
+}
+
+/* Scorre tutta la pagina, non i singoli riquadri */
+.scroll .hud { flex: none; margin: 0; }
+.scroll #weather .rows { display: grid; }
+#turns { overflow: visible; padding: 0; }
+
+#ask { flex: none; margin-top: 8px; }
+#question, #ask button { min-height: 48px; }
+
+/* Con la tastiera aperta resta spazio per leggere */
+@media (max-height: 520px) {
+  header { display: none; }
+  #core { width: 24dvh; }
+  #status { margin: 2px 0 4px; font-size: 16px; }
+}

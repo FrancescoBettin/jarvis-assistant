@@ -1,0 +1,2 @@
+# bash non accetta le righe di Windows
+*.sh text eol=lf
