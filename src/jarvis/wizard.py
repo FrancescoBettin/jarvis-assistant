@@ -15,6 +15,7 @@ import webbrowser
 from collections.abc import Callable
 from getpass import getpass
 from pathlib import Path
+from typing import Any
 
 import httpx2
 from dotenv import dotenv_values, set_key
@@ -127,6 +128,12 @@ def wanted(what: str, ready: bool) -> bool:
 # I passi
 
 
+def save_identity(env: EnvFile, user_name: str, city: str, name: str) -> None:
+    if not re.fullmatch(NAME, name := name or Settings.name):
+        raise ConfigError("Il nome dell'assistente dev'essere una parola sola, da 3 a 20 lettere")
+    env.save(JARVIS_USER_NAME=user_name, JARVIS_CITY=city, JARVIS_NAME=name)
+
+
 def set_identity(env: EnvFile) -> None:
     user_name = ask("Come ti chiami", env["JARVIS_USER_NAME"])
     city = ask("In che città vivi (per il meteo)", env["JARVIS_CITY"])
@@ -134,7 +141,7 @@ def set_identity(env: EnvFile) -> None:
         NAME, name := ask("Come vuoi chiamare l'assistente", env["JARVIS_NAME"] or Settings.name)
     ):
         bad("Dev'essere una parola sola, da 3 a 20 lettere")
-    env.save(JARVIS_USER_NAME=user_name, JARVIS_CITY=city, JARVIS_NAME=name)
+    save_identity(env, user_name, city, name)
 
 
 def set_models(env: EnvFile) -> None:
@@ -165,16 +172,24 @@ def set_models(env: EnvFile) -> None:
 
 
 def _set_groq(env: EnvFile) -> str | None:
-    if not (key := ask_secret("Chiave di Groq")):
-        return None
+    return save_groq(env, key) if (key := ask_secret("Chiave di Groq")) else None
+
+
+def save_groq(env: EnvFile, key: str) -> str:
+    if not key:
+        raise ConfigError("Incolla la chiave")
     check_key("Groq", f"{Settings.base_url}/models", {"Authorization": f"Bearer {key}"})
     env.save(JARVIS_GROQ_KEY=key)
     return "Groq funziona"
 
 
 def _set_gemini(env: EnvFile) -> str | None:
-    if not (key := ask_secret("Chiave di Gemini")):
-        return None
+    return save_gemini(env, key) if (key := ask_secret("Chiave di Gemini")) else None
+
+
+def save_gemini(env: EnvFile, key: str) -> str:
+    if not key:
+        raise ConfigError("Incolla la chiave")
     check_key("Gemini", GEMINI_MODELS, {"x-goog-api-key": key})
     env.save(JARVIS_GEMINI_KEY=key)
     return "Gemini funziona"
@@ -233,16 +248,25 @@ def _connect_google(env: EnvFile, data: Path, new: bool) -> str | None:
     if new:
         if not (client_id := ask("ID client")):
             return None
-        if not client_id.endswith(".apps.googleusercontent.com"):
-            raise ConfigError("L'ID client finisce con .apps.googleusercontent.com: ricontrolla")
         if not (secret := ask_secret("Secret")):
             return None
     print(
         "\nOra il consenso: spunta tutte le caselle. Google avvisa che l'app non è verificata,\n"
         "perché è la tua: si prosegue da «Avanzate»."
     )
-    google.connect_google(Settings(google_id=client_id, google_secret=secret), data)
-    env.save(JARVIS_GOOGLE_ID=client_id, JARVIS_GOOGLE_SECRET=secret)
+    return save_google(env, data, client_id, secret)
+
+
+def save_google(env: EnvFile, data: Path, google_id: str, secret: str) -> str:
+    """Senza secret rinnova il consenso con quello che c'è già."""
+    if not google_id.endswith(".apps.googleusercontent.com"):
+        raise ConfigError("L'ID client finisce con .apps.googleusercontent.com: ricontrolla")
+    if google_id == env["JARVIS_GOOGLE_ID"]:
+        secret = secret or env["JARVIS_GOOGLE_SECRET"]
+    if not secret:
+        raise ConfigError("Incolla anche il secret")
+    google.connect_google(Settings(google_id=google_id, google_secret=secret), data)
+    env.save(JARVIS_GOOGLE_ID=google_id, JARVIS_GOOGLE_SECRET=secret)
     return "Google è collegato"
 
 
@@ -259,8 +283,10 @@ def set_telegram(env: EnvFile) -> None:
 
 
 def _set_telegram(env: EnvFile) -> str | None:
-    if not (token := ask_secret("Token del bot")):
-        return None
+    return save_telegram(env, token) if (token := ask_secret("Token del bot")) else None
+
+
+def save_telegram(env: EnvFile, token: str) -> str:
     if not re.fullmatch(r"\d+:[\w-]+", token):
         raise ConfigError("Il token è fatto così: 123456789:ABC... Ricopialo da BotFather")
     chat = asyncio.run(pair_telegram(token))
@@ -313,8 +339,15 @@ def _set_mail(env: EnvFile, server: str) -> str | None:
     user = ask("Indirizzo email", env["JARVIS_MAIL_USER"])
     if not user or not (password := ask_secret("Password")):
         return None
-    asyncio.run(Mailbox(server, user, password).after({}))  # entra, senza scaricare messaggi
-    env.save(JARVIS_MAIL_USER=user, JARVIS_MAIL_PASSWORD=password, JARVIS_MAIL_SERVER=server)
+    return save_mail(env, user, password, server)
+
+
+def save_mail(env: EnvFile, mail_user: str, password: str, mail_server: str) -> str:
+    if not (mail_user and password):
+        raise ConfigError("Servono indirizzo e password")
+    server = mail_server or Settings.mail_server
+    asyncio.run(Mailbox(server, mail_user, password).after({}))  # entra, senza scaricare messaggi
+    env.save(JARVIS_MAIL_USER=mail_user, JARVIS_MAIL_PASSWORD=password, JARVIS_MAIL_SERVER=server)
     return "La posta è collegata"
 
 
@@ -386,14 +419,10 @@ def create_shortcuts(root: Path, desktop: bool, startup: bool) -> None:
 
 def create_mac_shortcuts(root: Path, home: Path, desktop: bool, startup: bool) -> None:
     """Passano dal Terminale perché è a lui che macOS concede microfono e automazione."""
-    folder, python = shlex.quote(str(root)), shlex.quote(sys.executable)
-    starter = f"#!/bin/bash\ncd {folder} && exec {python} -m jarvis\n"
-    at_login = root / "data" / "Jarvis.command"
-    for file in [home / "Desktop" / "Jarvis.command"] * desktop + [at_login] * startup:
-        file.parent.mkdir(exist_ok=True)
-        file.write_text(starter, encoding="utf-8", newline="\n")
-        file.chmod(0o755)
+    if desktop:
+        _write_starter(root, home / "Desktop")
     if startup:
+        at_login = _write_starter(root, root / "data")
         agents = home / "Library" / "LaunchAgents"
         agents.mkdir(parents=True, exist_ok=True)
         agent = {
@@ -402,6 +431,19 @@ def create_mac_shortcuts(root: Path, home: Path, desktop: bool, startup: bool) -
             "RunAtLoad": True,
         }
         (agents / "jarvis.avvio.plist").write_bytes(plistlib.dumps(agent))
+
+
+def _write_starter(root: Path, folder: Path) -> Path:
+    file = folder / "Jarvis.command"
+    folder.mkdir(exist_ok=True)
+    python = shlex.quote(sys.executable)
+    file.write_text(
+        f"#!/bin/bash\ncd {shlex.quote(str(root))} && exec {python} -m jarvis\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    file.chmod(0o755)
+    return file
 
 
 def prepare_models() -> None:
@@ -442,3 +484,72 @@ def run_wizard() -> bool:
     print(f"\n{BOLD}Fatto.{RESET} Per cambiare qualcosa, da {ROOT}:\nuv run jarvis --configura")
     print("Se Jarvis è già acceso, riavvialo dal suo tasto di accensione.")
     return yes("Lo accendo ora?")
+
+
+# I passi per il programma di installazione (installer/setup.py)
+
+SHOWN = {  # i valori che si possono rileggere; delle chiavi si dice solo se ci sono
+    "user_name": "JARVIS_USER_NAME",
+    "city": "JARVIS_CITY",
+    "name": "JARVIS_NAME",
+    "google_id": "JARVIS_GOOGLE_ID",
+    "mail_user": "JARVIS_MAIL_USER",
+    "mail_server": "JARVIS_MAIL_SERVER",
+}
+
+
+def read_state(env: EnvFile, data: Path = DATA_DIR) -> dict[str, Any]:
+    def has(*keys: str) -> bool:
+        return all(env[key] for key in keys)
+
+    return {
+        "values": {name: env[key] for name, key in SHOWN.items()},
+        "done": {
+            "identita": has("JARVIS_NAME"),
+            "groq": has("JARVIS_GROQ_KEY"),
+            "gemini": has("JARVIS_GEMINI_KEY"),
+            "google": has("JARVIS_GOOGLE_ID", "JARVIS_GOOGLE_SECRET")
+            and (data / google.FILE).exists(),
+            "telegram": has("JARVIS_TELEGRAM_TOKEN", "JARVIS_TELEGRAM_CHAT"),
+            "posta": has("JARVIS_MAIL_USER", "JARVIS_MAIL_PASSWORD"),
+        },
+        "brain": env.has_brain,
+    }
+
+
+def _finish(env: EnvFile, values: dict[str, str]) -> None:
+    if values.get("desktop") or values.get("startup"):
+        create_shortcuts(ROOT, bool(values.get("desktop")), bool(values.get("startup")))
+    if values.get("launch"):
+        launch()
+
+
+def launch() -> None:
+    if sys.platform == "win32":
+        from jarvis.cli import relaunch
+
+        relaunch(dict(os.environ), window=True)
+    else:  # dal Terminale, che ha il permesso di usare il microfono
+        subprocess.run(["open", "-a", "Terminal", _write_starter(ROOT, ROOT / "data")], check=True)
+
+
+ACTIONS: dict[str, Callable[[EnvFile, dict[str, str]], object]] = {
+    "stato": lambda env, values: None,
+    "identita": lambda env, values: save_identity(env, **values),
+    "groq": lambda env, values: save_groq(env, **values),
+    "gemini": lambda env, values: save_gemini(env, **values),
+    "google": lambda env, values: save_google(env, DATA_DIR, **values),
+    "telegram": lambda env, values: save_telegram(env, **values),
+    "posta": lambda env, values: save_mail(env, **values),
+    "fine": _finish,
+}
+
+
+def run_step(name: str, values: dict[str, str], env: EnvFile | None = None) -> dict[str, Any]:
+    """Un passo solo, senza domande. Restituisce com'è andata e, se bene, il nuovo stato."""
+    env = env or EnvFile()
+    try:
+        ACTIONS[name](env, values)
+    except PROBLEMS as e:
+        return {"ok": False, "message": f"{str(e).removesuffix('.')}."}
+    return {"ok": True, "state": read_state(env)} if name != "stato" else read_state(env)

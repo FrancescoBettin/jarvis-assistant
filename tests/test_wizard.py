@@ -98,7 +98,15 @@ def test_key_not_checked_is_not_saved(problem, monkeypatch):
 def test_google_walks_through_the_console(env, answers, monkeypatch, tmp_path):
     asked = []
     monkeypatch.setattr(wizard.google, "connect_google", lambda s, d: asked.append(s))
-    answers += ["s", *[""] * 12, "senza-dominio", "s", "1-a.apps.googleusercontent.com", "GOCSPX-x"]
+    answers += [
+        "s",
+        *[""] * 12,
+        "senza-dominio",
+        "x",
+        "s",
+        "1-a.apps.googleusercontent.com",
+        "GOCSPX-x",
+    ]
     wizard.set_google(env, tmp_path)
     assert not answers
     assert len(answers.opened) == 6 and answers.opened[0].endswith("/projectcreate")
@@ -177,3 +185,24 @@ def test_windows_shortcut(tmp_path, monkeypatch):
     monkeypatch.setattr(wizard, "WINDOWS_SHORTCUTS", script + check)
     wizard.create_shortcuts(root, desktop=True, startup=False)
     assert (root / "Jarvis.lnk").exists()
+
+
+def test_steps_report_problems_and_never_the_keys(env, monkeypatch):
+    monkeypatch.setattr(wizard, "check_key", lambda *_: None)
+    wrong = wizard.run_step("identita", {"user_name": "", "city": "", "name": "due parole"}, env)
+    assert not wrong["ok"] and "parola sola" in wrong["message"]
+    assert not wizard.run_step("groq", {"key": ""}, env)["ok"]
+    answer = wizard.run_step("groq", {"key": "gsk_segreta"}, env)
+    assert answer["ok"] and answer["state"]["brain"] and answer["state"]["done"]["groq"]
+    assert "gsk_segreta" not in str(answer)
+
+
+def test_google_consent_can_be_renewed_without_the_secret(env, monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(wizard.google, "connect_google", lambda s, d: asked.append(s))
+    client = "1-a.apps.googleusercontent.com"
+    with pytest.raises(ConfigError, match="secret"):
+        wizard.save_google(env, tmp_path, client, "")
+    wizard.save_google(env, tmp_path, client, "GOCSPX-x")
+    wizard.save_google(env, tmp_path, client, "")
+    assert [s.google_secret for s in asked] == ["GOCSPX-x", "GOCSPX-x"]

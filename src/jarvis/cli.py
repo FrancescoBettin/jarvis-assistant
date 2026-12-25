@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import json
 import logging
 import os
 import subprocess
@@ -211,6 +212,7 @@ def main() -> None:
     mode.add_argument("--google", action="store_true", help="collega contatti e calendario Google")
     mode.add_argument("--telefono", action="store_true", help="collega il telefono, una volta sola")
     mode.add_argument("--configura", action="store_true", help="configurazione guidata")
+    mode.add_argument("--passo", help=argparse.SUPPRESS)  # dal programma di installazione
     mode.add_argument("--prepara", action="store_true", help=argparse.SUPPRESS)
     # Dopo un riavvio la finestra è già aperta e si ricollega da sola
     parser.add_argument("--senza-finestra", action="store_true", help=argparse.SUPPRESS)
@@ -222,6 +224,12 @@ def main() -> None:
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")
     environment = dict(os.environ)  # senza .env, che un riavvio deve rileggere
+    if args.passo:
+        from jarvis.wizard import run_step
+
+        answer = run_step(args.passo, json.load(sys.stdin))
+        print(f"\n{json.dumps(answer, ensure_ascii=False)}")
+        return
     if args.configura:  # prima di leggere il .env, che può mancare o essere sbagliato
         from jarvis.wizard import run_wizard
 
