@@ -62,7 +62,7 @@ def test_new_file_needs_a_key(env):
 
 
 def test_identity_repeats_until_the_name_is_valid(env, answers, tmp_path):
-    answers += ["Anna", "", "due parole", "Friday"]
+    answers += ["Anna", "due parole", "Friday"]
     wizard.set_identity(env)
     assert not answers
     assert saved(tmp_path)["JARVIS_NAME"] == "Friday"
@@ -189,7 +189,7 @@ def test_windows_shortcut(tmp_path, monkeypatch):
 
 def test_steps_report_problems_and_never_the_keys(env, monkeypatch):
     monkeypatch.setattr(wizard, "check_key", lambda *_: None)
-    wrong = wizard.run_step("identita", {"user_name": "", "city": "", "name": "due parole"}, env)
+    wrong = wizard.run_step("identita", {"user_name": "", "name": "due parole"}, env)
     assert not wrong["ok"] and "parola sola" in wrong["message"]
     assert not wizard.run_step("groq", {"key": ""}, env)["ok"]
     answer = wizard.run_step("groq", {"key": "gsk_segreta"}, env)

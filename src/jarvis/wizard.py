@@ -128,20 +128,19 @@ def wanted(what: str, ready: bool) -> bool:
 # I passi
 
 
-def save_identity(env: EnvFile, user_name: str, city: str, name: str) -> None:
+def save_identity(env: EnvFile, user_name: str, name: str) -> None:
     if not re.fullmatch(NAME, name := name or Settings.name):
         raise ConfigError("Il nome dell'assistente dev'essere una parola sola, da 3 a 20 lettere")
-    env.save(JARVIS_USER_NAME=user_name, JARVIS_CITY=city, JARVIS_NAME=name)
+    env.save(JARVIS_USER_NAME=user_name, JARVIS_NAME=name)
 
 
 def set_identity(env: EnvFile) -> None:
     user_name = ask("Come ti chiami", env["JARVIS_USER_NAME"])
-    city = ask("In che città vivi (per il meteo)", env["JARVIS_CITY"])
     while not re.fullmatch(
         NAME, name := ask("Come vuoi chiamare l'assistente", env["JARVIS_NAME"] or Settings.name)
     ):
         bad("Dev'essere una parola sola, da 3 a 20 lettere")
-    save_identity(env, user_name, city, name)
+    save_identity(env, user_name, name)
 
 
 def set_models(env: EnvFile) -> None:
@@ -490,7 +489,6 @@ def run_wizard() -> bool:
 
 SHOWN = {  # i valori che si possono rileggere; delle chiavi si dice solo se ci sono
     "user_name": "JARVIS_USER_NAME",
-    "city": "JARVIS_CITY",
     "name": "JARVIS_NAME",
     "google_id": "JARVIS_GOOGLE_ID",
     "mail_user": "JARVIS_MAIL_USER",

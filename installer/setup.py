@@ -196,11 +196,11 @@ PAGES = (
     Page(
         "Tu e lui",
         "Tu e lui",
-        "Le risposte restano in un file su questo computer.",
+        "Le risposte restano in un file su questo computer. Per il meteo Jarvis usa la tua "
+        "posizione: alla prima accensione il browser ti chiede il permesso.",
         "identita",
         fields=(
             Field("user_name", "Come ti chiami"),
-            Field("city", "La tua città, per il meteo"),
             Field(
                 "name", "Il nome dell'assistente: una parola sola, quella che dirai per svegliarlo"
             ),
