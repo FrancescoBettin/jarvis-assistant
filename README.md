@@ -4,7 +4,24 @@ Assistente personale in italiano, senza costi: usa modelli gratuiti. Pannello co
 
 ## Installazione
 
-Una riga nel terminale: scarica Jarvis nella cartella `Jarvis` dell'utente, installa ciò che serve e poi fa le domande
+Dalle [release](https://github.com/FrancescoBettin/jarvis-assistant/releases/latest) scarica il programma e aprilo:
+
+- **Windows** 10 o 11, processore Intel o AMD: `Installa Jarvis.exe`;
+- **Mac** con processore Apple e macOS 14 o successivo: `Installa Jarvis.dmg`.
+
+Installa tutto, poi guida una pagina alla volta: cosa fare, dove andare, quale chiave incollare. Ogni chiave viene
+provata prima di essere salvata. Alla fine mette l'icona sulla scrivania e accende Jarvis. Per aggiornarlo o cambiare
+qualcosa si riapre lo stesso programma, nella versione più recente: chiavi e dati restano.
+
+Il programma non è firmato, perché un certificato è a pagamento, quindi la prima volta il sistema avvisa. Su Windows:
+"Ulteriori informazioni", poi "Esegui comunque". Su Mac: dopo il primo tentativo, Impostazioni di Sistema, "Privacy e
+sicurezza", "Apri comunque".
+
+Per disinstallarlo: spegni Jarvis e cancella la sua cartella e le icone.
+
+### Dal terminale
+
+In alternativa, una riga: scarica Jarvis nella cartella `Jarvis` dell'utente, installa ciò che serve e poi fa le domande
 una per volta. Per ogni servizio dice cosa fare, apre la pagina giusta e prova la chiave prima di salvarla.
 
 **Windows** 10 o 11, processore Intel o AMD, in PowerShell:
@@ -19,7 +36,7 @@ irm https://raw.githubusercontent.com/FrancescoBettin/jarvis-assistant/master/in
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/FrancescoBettin/jarvis-assistant/master/installa.sh)"
 ```
 
-Servono circa 6 GB liberi. Con una scheda NVIDIA capisce la voce con il modello migliore; senza, usa il processore e un
+Servono circa 7 GB liberi. Con una scheda NVIDIA capisce la voce con il modello migliore; senza, usa il processore e un
 modello più piccolo, che sbaglia di più. La stessa riga, ripetuta, aggiorna Jarvis e lascia stare chiavi e dati.
 Per cambiare solo le risposte: `uv run jarvis --configura`.
 
@@ -213,6 +230,8 @@ uv run ruff format
 - `guard.py`: limiti dopo aver letto testi scritti da altri.
 - `config.py`: impostazioni da `.env`.
 - `wizard.py`: la configurazione guidata. `installa.ps1` e `installa.sh` preparano tutto e la avviano.
+- `installer/`: il programma di installazione, con le stesse prove delle chiavi. Per crearlo:
+  `uv run --no-project --python 3.13 --with pyinstaller==6.22.3 installer/build.py`.
 
 ## Roadmap
 

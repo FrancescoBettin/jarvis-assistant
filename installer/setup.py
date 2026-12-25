@@ -189,6 +189,7 @@ class Page:
     button: str = "Prova e salva"
     busy: str = "Controllo..."
     optional: bool = True
+    skips: int = 1  # di quante pagine va avanti chi salta
 
 
 PAGES = (
@@ -233,13 +234,12 @@ PAGES = (
         (Field("key", "Chiave di Gemini", secret=True),),
     ),
     Page(
-        "Google",
+        "Google: progetto",
         "Calendario e rubrica di Google",
         "Google li dà solo a un'applicazione registrata: la registri a tuo nome, gratis e una "
         "volta sola. Una decina di minuti, sempre con lo stesso account. I nomi delle voci "
         "possono cambiare un po'.",
-        "google",
-        (
+        todo=(
             (
                 "Crea un progetto, per esempio «Jarvis», e controlla che in alto sia selezionato.",
                 f"{GOOGLE}/projectcreate",
@@ -256,6 +256,16 @@ PAGES = (
                 "Premi «Inizia»: nome dell'app, la tua email e, come pubblico, «Esterno».",
                 f"{GOOGLE}/auth/overview",
             ),
+        ),
+        button="Avanti",
+        skips=2,
+    ),
+    Page(
+        "Google: accesso",
+        "Collega Google a Jarvis",
+        "Ultimi due passi nella console, poi il consenso.",
+        "google",
+        (
             (
                 "Premi «Pubblica app». Se la lasci in fase di test, aggiungi la tua email agli "
                 "utenti di test: il collegamento andrà rinnovato ogni sette giorni.",
@@ -322,7 +332,7 @@ class Setup(tk.Tk):
         self._scale = self.winfo_fpixels("1i") / (96 if WINDOWS else 72)
         width, height = (
             min(round(860 * self._scale), self.winfo_screenwidth()),
-            min(round(680 * self._scale), self.winfo_screenheight() - 90),
+            min(round(700 * self._scale), self.winfo_screenheight() - 90),
         )
         left, top = (
             (self.winfo_screenwidth() - width) // 2,
@@ -419,7 +429,10 @@ class Setup(tk.Tk):
         return footer
 
     def _message(self) -> Callable[[str, str], None]:
-        label = self._paragraph("", MIST, 0)
+        """Sopra i pulsanti, dove si vede sempre."""
+        label = self._label(self._body, "", MIST)
+        label.pack(side="bottom", fill="x")
+        label.bind("<Configure>", lambda e: label.configure(wraplength=e.width))
 
         def say(text: str, color: str = MIST) -> None:
             self.failure = text if color == WARN else ""
@@ -579,6 +592,7 @@ class Setup(tk.Tk):
         page = PAGES[index]
         self._clear(page.title, index + 1)
         footer = self._footer()
+        say = self._message()
         self._paragraph(page.text)
 
         for number, (what, url) in enumerate(page.todo, 1):
@@ -604,9 +618,6 @@ class Setup(tk.Tk):
             entry.pack(fill="x", pady=(self._px(3), 0))
             self.entries[field.key] = entry
 
-        action = tk.Frame(self._body, bg=DEEP)
-        say = None
-
         def failed(problem: str) -> None:
             self.save.configure(state="normal")
             say(problem, WARN)
@@ -628,10 +639,16 @@ class Setup(tk.Tk):
                 lambda: ask_jarvis(self.folder, page.step, values, self._started), finished, failed
             )
 
-        self.save = ttk.Button(action, text=page.button, style="Main.TButton", command=submit)
-        self.save.pack(side="left")
-        action.pack(fill="x", pady=(self._px(14), self._px(8)))
-        say = self._message()
+        def advance() -> None:
+            self.show_page(index + 1)
+
+        self.save = ttk.Button(
+            footer,
+            text=page.button,
+            style="Main.TButton",
+            command=submit if page.step else advance,
+        )
+        self.save.pack(side="right")
         if done and page.optional:
             say("Già collegato: compila solo per cambiarlo.", GOOD)
         for entry in self.entries.values():
@@ -641,19 +658,22 @@ class Setup(tk.Tk):
         back.configure(state="normal" if index else "disabled")
         back.pack(side="left")
         if page.optional:
-            skip = "Avanti" if done else "Salta"
-            ttk.Button(footer, text=skip, command=lambda: self.show_page(index + 1)).pack(
-                side="right"
-            )
+            ttk.Button(
+                footer,
+                text="Avanti" if done else "Salta",
+                command=lambda: self.show_page(index + page.skips),
+            ).pack(side="right", padx=self._px(8))
 
     # Fine
 
     def show_end(self) -> None:
         self._clear("Ci siamo", len(PAGES) + 1)
         footer = self._footer()
-        for page in PAGES[1:]:
+        say = self._message()
+        for page in filter(lambda page: page.optional and page.step, PAGES):
             done = self.state_["done"].get(page.step)
-            text = f"{'✓' if done else '–'}  {page.name}{'' if done else ': saltato'}"
+            name = page.name.partition(":")[0]
+            text = f"✓  {name}" if done else f"–  {name}: saltato"
             self._label(self._body, text, GOOD if done else MIST).pack(fill="x", pady=self._px(2))
         self._paragraph("", below=0)
         desktop, startup = tk.BooleanVar(value=True), tk.BooleanVar(value=False)
@@ -672,7 +692,6 @@ class Setup(tk.Tk):
                 "Jarvis: di' di sì."
             )
         self._paragraph("Per cambiare qualcosa o aggiornarlo, riapri questo programma.")
-        say = self._message()
 
         def finish(launch: bool) -> None:
             if not self.state_["brain"]:
@@ -723,6 +742,10 @@ def self_test(folder: Path) -> int:
             for index in range(len(PAGES) + 1):
                 app.show_page(index)
                 app.update()
+                if app._body.winfo_reqheight() > app._body.winfo_height():
+                    outcome[0] = f"La pagina {index + 1} non sta nella finestra"
+                    app.close()
+                    return
             app.show_page(0)
             app.entries["user_name"].insert(0, "Anna")
             app.save.invoke()
