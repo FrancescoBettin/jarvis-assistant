@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis, l'assistente vocale in italiano per il tuo computer</title>
+<meta name="description" content="Parla con il tuo computer in italiano: agenda, posta, promemoria, musica. Gratuito, per Windows e Mac.">
+<meta property="og:title" content="Jarvis, l'assistente vocale in italiano">
+<meta property="og:description" content="Agenda, posta, promemoria e musica, a voce. Gratuito, per Windows e Mac.">
+<meta property="og:image" content="https://francescobettin.github.io/jarvis-assistant/icon-512.png">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<canvas id="reactor" aria-hidden="true"></canvas>
+
+<header class="hero">
+  <div class="intro">
+    <h1>Di' «Svegliati Jarvis»</h1>
+    <p class="lead">Un assistente vocale in italiano che vive nel tuo computer. Tiene l'agenda, legge la posta,
+      ricorda le cose al posto tuo. È gratuito.</p>
+    <div class="downloads">
+      <a class="download" id="windows" href="https://github.com/FrancescoBettin/jarvis-assistant/releases/latest/download/Installa-Jarvis.exe">
+        Scarica per Windows <small>Windows 10 o 11, Intel o AMD</small></a>
+      <a class="download" id="mac" href="https://github.com/FrancescoBettin/jarvis-assistant/releases/latest/download/Installa-Jarvis.dmg">
+        Scarica per Mac <small>macOS 14 o successivo, chip Apple</small></a>
+    </div>
+    <p id="phone" hidden>Jarvis si installa su un computer: apri questa pagina da lì.</p>
+  </div>
+  <div class="stage">
+    <div id="core"><img src="icon.svg" alt="" hidden></div>
+    <p id="said" aria-live="polite">Scegli una frase, e guarda come risponde.</p>
+  </div>
+  <div class="phrases" role="group" aria-label="Frasi da provare">
+    <button type="button" data-answer="Domani hai il dentista alle 15 e la cena con Anna alle 20.">Che impegni ho domani?</button>
+    <button type="button" data-answer="Una sola: la banca chiede di confermare un appuntamento entro venerdì.">Ci sono email importanti?</button>
+    <button type="button" data-answer="Va bene, te lo ricordo tra dieci minuti.">Ricordami il forno tra dieci minuti</button>
+    <button type="button" data-answer="Segno il dentista martedì alle 15, confermi?">Segna dentista martedì alle 15</button>
+    <button type="button" data-answer="Fatto.">Metti in pausa la musica</button>
+  </div>
+</header>
+
+<main>
+  <section>
+    <h2>Dal download alla prima parola</h2>
+    <ol class="steps">
+      <li>
+        <div>
+          <h3>Apri il programma</h3>
+          <p>La prima volta il sistema ti ferma, perché il programma non è firmato: il certificato è a pagamento.</p>
+          <p><strong>Windows:</strong> premi «Ulteriori informazioni», poi «Esegui comunque».</p>
+          <p><strong>Mac:</strong> apri il file .dmg e fai doppio clic su «Installa Jarvis». Chiudi l'avviso, vai in
+            Impostazioni di Sistema, «Privacy e sicurezza», e in fondo premi «Apri comunque».</p>
+        </div>
+      </li>
+      <li>
+        <div>
+          <h3>Premi «Installa»</h3>
+          <p>Fa tutto lui. Servono circa 7 GB liberi e qualche minuto, secondo la connessione.</p>
+        </div>
+        <img src="installa.png" width="860" height="700" loading="lazy" alt="La prima pagina del programma, con la cartella e il pulsante Installa">
+      </li>
+      <li>
+        <div>
+          <h3>Collega quello che vuoi</h3>
+          <p>Ogni pagina ti dice cosa fare e ti apre il sito giusto. Tu incolli la chiave, lui la prova e la salva.</p>
+          <p>Ne serve una sola, gratuita: Groq o Gemini, per ragionare. Google, Telegram e posta puoi aggiungerli dopo,
+            riaprendo il programma.</p>
+        </div>
+        <img src="collega.png" width="860" height="700" loading="lazy" alt="La pagina per collegare Google, con i passi numerati e i pulsanti Apri">
+      </li>
+      <li>
+        <div>
+          <h3>Accendilo e chiamalo</h3>
+          <p>Trovi l'icona sulla scrivania. Quando il reattore è acceso, di' «Svegliati Jarvis» e chiedi.</p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Cosa resta da te e cosa esce</h2>
+    <dl>
+      <div><dt>La tua voce</dt><dd>La ascolta e la trascrive il tuo computer. Le frasi non rivolte a Jarvis non vengono salvate né inviate.</dd></div>
+      <div><dt>Le domande</dt><dd>Vanno a Groq o a Gemini, che rispondono. Se chiedi di agenda o posta, ricevono anche quelle.</dd></div>
+      <div><dt>Gemini gratuito</dt><dd>Google usa quello che riceve per migliorare i suoi prodotti. Se non ti va, salta quella pagina.</dd></div>
+      <div><dt>Chiavi e ricordi</dt><dd>Stanno in file sul tuo computer. La posta è in sola lettura.</dd></div>
+    </dl>
+  </section>
+</main>
+
+<footer>
+  <p>Jarvis è un progetto personale e aperto, con licenza MIT.
+    <a href="https://github.com/FrancescoBettin/jarvis-assistant">Guarda il codice e la guida completa</a> o
+    <a href="https://github.com/FrancescoBettin/jarvis-assistant/issues">segnala un problema</a>.</p>
+</footer>
+</body>
+</html>

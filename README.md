@@ -2,6 +2,8 @@
 
 Assistente personale in italiano, senza costi: usa modelli gratuiti. Pannello con reattore arc, voce push-to-talk e chat da terminale.
 
+**[Guardalo e scaricalo dalla sua pagina](https://francescobettin.github.io/jarvis-assistant/)**
+
 ## Installazione
 
 | Il tuo computer | Scarica |
