@@ -147,6 +147,11 @@ il codice ad aspettare il sì, non il modello.
   Se a quell'ora il PC era spento, arrivano appena Jarvis si riaccende.
 - **Ricerca sul web**: "che novità ci sono su...?". Le fonti compaiono sotto la risposta. La fa Groq, quindi serve
   `JARVIS_GROQ_KEY`; la domanda arriva a Groq e al suo motore di ricerca.
+- **Finestre**: "apri YouTube e cerca concerti jazz", "cerca cuffie su Amazon". I risultati compaiono in una finestra
+  del pannello, che si trascina, si allarga dall'angolo e si sovrappone alle altre; i video di YouTube si guardano lì.
+  "Vai a..." apre il sito vero nel browser. A voce: "apri il secondo", "chiudi YouTube", "chiudi la finestra", "chiudi
+  tutto". Dal telefono arrivano i link. Li trova la ricerca di Groq, non quella del sito: serve `JARVIS_GROQ_KEY`, e i
+  risultati possono essere diversi.
 - **Notizie**: "che notizie ci sono?". Vengono dai feed RSS in `JARVIS_NEWS`, di base l'ANSA.
 - **Ragionamenti**: "ragionaci bene: ...". Ci pensa in sottofondo, anche per qualche minuto, e
   intanto si può parlare d'altro. Alla fine dice la conclusione; l'analisi completa è nel pannello, su Telegram e in
@@ -271,6 +276,7 @@ uv run ruff format
 16. Installer per Windows e Mac, con configurazione guidata (fatto; su Mac ancora da provare)
 17. Posizione da Windows senza permessi, e del telefono da Telegram (fatto)
 18. Mappa del telefono e percorsi nel pannello, link al navigatore sul telefono (fatto)
+19. Finestre mobili nel pannello, con YouTube e le ricerche nei siti (fatto)
 
 ## Crediti
 

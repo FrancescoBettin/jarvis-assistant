@@ -21,6 +21,7 @@ const TOOLS = {
   get_mail: "ha guardato la posta",
   send_to_telegram: "ha scritto su Telegram",
   search_web: "ha cercato sul web",
+  search_site: "ha cercato su un sito",
   get_news: "ha letto le notizie",
   reason: "ha cominciato a ragionarci",
   remember: "ha aggiornato la memoria",

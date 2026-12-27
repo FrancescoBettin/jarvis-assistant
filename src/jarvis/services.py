@@ -33,6 +33,7 @@ from jarvis.routes import Routes
 from jarvis.search import can_search, search_tool
 from jarvis.telegram import Telegram, TelegramError, telegram_tool
 from jarvis.toolkit import Tool, ToolError
+from jarvis.windows import Windows
 
 log = logging.getLogger(__name__)
 
@@ -90,6 +91,7 @@ class Services:
             self.telegram.located = self.phone.update
             self.tools.append(self.phone.tool())
         self.routes = Routes(guard, self.phone, self.telegram)
+        self.windows = Windows(settings, guard)
         if self.agenda:
             self.tools.append(agenda_tool(self.agenda, guard, self.contacts))
         if self.contacts:
@@ -105,7 +107,12 @@ class Services:
     @property
     def background_tools(self) -> list[Tool]:
         """Quelli che funzionano solo se poi gira anche run."""
-        return [*reminder_tools(self.reminders), self.routes.tool(), self.reasoner.tool()]
+        return [
+            *reminder_tools(self.reminders),
+            self.routes.tool(),
+            self.windows.tool(),
+            self.reasoner.tool(),
+        ]
 
     def calendar_tools(self, propose: Propose) -> list[Tool]:
         """Quelli che cambiano il calendario; propose chiede la conferma."""
@@ -213,6 +220,7 @@ class Services:
         self.notebook.changed = show_notebook
         self.reminders.changed = lambda: show("reminders", {"promemoria": self.reminders.entries})
         self.routes.changed = lambda route: show("route", route)
+        self.windows.changed = lambda: show("windows", {"finestre": self.windows.entries})
         if self.phone:
             self.phone.changed = lambda: show("phone", self.phone.show())
             if self.phone.last:

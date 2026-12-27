@@ -3,6 +3,7 @@ import { refreshCalendar, setUpCalendar, showMonth } from "./calendar.js";
 import "./map.js";
 import { showRoute } from "./route.js";
 import { createReactor } from "./reactor.js";
+import { showWindows } from "./windows.js";
 
 const reactor = createReactor($("reactor"), $("core"));
 
@@ -189,6 +190,7 @@ const handlers = {
     if (ask_position && !locating) locate();
     locating = ask_position;
     if (widgets.memories) showMemories(widgets.memories);
+    showWindows(widgets.windows ?? { finestre: [] });
     refreshCalendar();
     deaf = microphone;
     restarting = "";
@@ -205,6 +207,7 @@ const handlers = {
   state: ({ state }) => setState(state),
   widget({ name, data }) {
     if (name === "memories") showMemories(data);
+    if (name === "windows") showWindows(data);
     if (name === "route") queueMicrotask(showRoute); // appena pronto si apre da solo
     if (["agenda", "birthdays", "reminders"].includes(name)) refreshCalendar();
   },

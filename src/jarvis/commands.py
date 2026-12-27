@@ -26,6 +26,7 @@ from jarvis.guard import Guard
 from jarvis.listening import plain
 from jarvis.pc import Computer, this_computer
 from jarvis.toolkit import Tool, ToolError, tool
+from jarvis.windows import Windows
 
 CONFIRM_SECONDS = 60  # un sì arrivato dopo riguarda altro
 VOLUME_CHANGE = 10  # punti percentuali per "alza" e "abbassa"
@@ -43,8 +44,10 @@ _YES = re.compile(
 _NO = re.compile(r"(no|annulla|lascia stare|lascia perdere|aspetta|fermo)\b.*")
 _PC = r"(il )?(pc|computer)"
 _SONG = r"(canzone|brano|traccia)"
+_ORDINALS = ("primo", "secondo", "terzo", "quarto", "quinto", "sesto", "settimo", "ottavo")
 _MUSIC = r"(la |il |lo )?(musica|canzone|brano|traccia|video|riproduzione)"
 
+Answer = str | Awaitable[str] | None
 Action = Callable[[], str | Awaitable[str]]
 Propose = Callable[[str, Action], str]  # una domanda, e cosa fare dopo il sì
 
@@ -64,15 +67,17 @@ class Commands:
         file: Path = DATA_DIR / "comandi.txt",
         name: str = "Jarvis",
         now: Callable[[], datetime] = datetime.now,
+        windows: Windows | None = None,
     ) -> None:
         self._guard = guard
         self._pc = computer or this_computer(("Jarvis", name))
         self._file = file
         self._now = now
+        self._windows = windows  # quelle del pannello
         self._waiting: tuple[Action, float] | None = None  # l'azione che aspetta un sì
         ends = rf"{re.escape(plain(name))}|{_COURTESY}"
         self._around = re.compile(rf"^((ehi|ok|{ends}) )+|( ({ends}))+$")
-        self._builtin: list[tuple[re.Pattern[str], Callable[[re.Match[str]], str | None]]] = [
+        self._builtin: list[tuple[re.Pattern[str], Callable[[re.Match[str]], Answer]]] = [
             (re.compile(pattern), action)
             for pattern, action in (
                 (r"(mi dici )?(che ore sono|che ora e|l ora)", lambda _: self._time()),
@@ -116,6 +121,20 @@ class Commands:
                 (rf"riavvia {_PC}", lambda _: self._power("riavvia")),
                 (rf"(sospendi|metti in sospensione) {_PC}", lambda _: self._power("sospendi")),
                 (r"annulla (lo )?(spegnimento|riavvio)", lambda _: self._keep_on()),
+                (
+                    rf"(apri|metti|avvia|fai partire|fammi vedere) (il |l )?"
+                    rf"((video |risultato )?(numero )?(?P<n>[1-8]|{'|'.join(_ORDINALS)})"
+                    r"( video| risultato)?)",
+                    lambda m: self._pick(m["n"]),
+                ),
+                (
+                    r"chiudi (tutto|(tutte )?le finestre)",
+                    lambda _: self._close_windows(),
+                ),
+                (
+                    r"chiudi (la |questa |il |questo )?(finestra|ricerca|video)",
+                    lambda _: self._close_window(),
+                ),
                 (r"(apri|avvia|lancia) (?P<app>.+)", lambda m: self._open(m["app"])),
                 (r"chiudi (?P<app>.+)", lambda m: self._close(m["app"])),
             )
@@ -132,14 +151,14 @@ class Commands:
                 return "Va bene, lascio stare."
         return await self._run(lambda: self._custom(said) or self._try(said))
 
-    async def _run(self, action: Callable[[], str | Awaitable[str] | None]) -> str | None:
+    async def _run(self, action: Callable[[], Answer]) -> str | None:
         try:
             answer = await asyncio.to_thread(action)
             return await answer if inspect.isawaitable(answer) else answer
         except ToolError as e:
             return f"{e}."
 
-    def _try(self, said: str) -> str | None:
+    def _try(self, said: str) -> Answer:
         for pattern, action in self._builtin:
             if match := pattern.fullmatch(said):
                 if (answer := action(match)) is not None:
@@ -228,8 +247,40 @@ class Commands:
         self._pc.open(app)
         return f"Apro {app.name}."
 
-    def _close(self, name: str) -> str | None:
+    # Le finestre del pannello. Qui si è in un altro thread: si cambiano solo da _run, che attende
+
+    def _window(self, what: str, window: int, n: int | None = None) -> Answer:
+        async def act() -> str:
+            done = await self._windows.act(what, window, n)
+            return "Fatto." if done else "Non c'è."
+
+        return act()
+
+    def _pick(self, number: str) -> Answer:
+        if not (self._windows and self._windows.entries):
+            return None
+        n = int(number) if number.isdecimal() else _ORDINALS.index(number) + 1
+        return self._window("pick", self._windows.entries[-1]["id"], n - 1)
+
+    def _close_window(self) -> Answer:
+        if not (self._windows and self._windows.entries):
+            return None
+        return self._window("close", self._windows.entries[-1]["id"])
+
+    def _close_windows(self) -> Answer:
+        if not (self._windows and self._windows.entries):
+            return None
+
+        async def close() -> str:
+            await self._windows.close_all()
+            return "Fatto."
+
+        return close()
+
+    def _close(self, name: str) -> Answer:
         name = _no_article(name)
+        if self._windows and (window := self._windows.named(name)) is not None:
+            return self._window("close", window)
         windows = self._pc.windows(name)
         if not windows:
             return None

@@ -1,6 +1,6 @@
 [project]
 name = "jarvis"
-version = "0.1.0"
+version = "0.2.0"
 description = "Assistente personale vocale in italiano"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"  # kokoro-onnx (TTS, step 2) non supporta ancora la 3.14

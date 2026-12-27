@@ -196,6 +196,63 @@ p, h2 { margin: 0; }
 .enlarge { position: absolute; inset: 0 0 18px; padding: 0; border: 0; background: none; }
 .enlarge:hover { background: var(--fill); }
 
+/* Finestre mobili */
+
+.hud.window {
+  position: fixed;
+  width: min(720px, 92vw);
+  height: min(560px, 80vh);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  outline: none;
+  filter: drop-shadow(0 14px 30px rgb(0 0 0 / 0.6));
+  animation: appear 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+  &::before { --panel: color-mix(in srgb, var(--deep) 90%, var(--arc)); }
+  &:not(.front) { opacity: 0.86; }
+  header { display: flex; align-items: center; gap: 12px; cursor: move; touch-action: none; user-select: none; }
+  header button { flex: none; padding: 4px 14px; font-size: 15px; }
+  h2 { flex: 1; min-width: 0; margin: 0; font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  h2 span { margin-left: 12px; font-size: 15px; color: var(--mist); }
+  p:empty, .screen:empty { display: none; }
+}
+@keyframes appear {
+  from { opacity: 0; transform: perspective(900px) translateY(24px) rotateX(-18deg) scale(0.9); }
+}
+.screen { flex: 1 1 62%; min-height: 0; }
+.player { display: block; width: 100%; height: 100%; border: 0; }
+.dragging iframe { pointer-events: none; }
+.results {
+  flex: 1 1 38%;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  align-content: start;
+  gap: 10px;
+  counter-reset: result;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.result {
+  counter-increment: result;
+  grid-column: 1 / -1;
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 15px;
+  line-height: 1.35;
+  b { font-weight: inherit; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  b::before { content: counter(result) " "; color: var(--arc); }
+  small { display: block; color: var(--mist); }
+  small:empty { display: none; }
+  img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 6px; }
+  &.video { grid-column: auto; padding: 6px 6px 8px; font-size: 14px; }
+  &[aria-current="true"] { border-color: var(--arc); background: var(--fill); }
+}
+.corner { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; }
+
+@media (prefers-reduced-motion: reduce) { .window { animation: none; } }
+
 /* Riquadri: due angoli tagliati, gli altri due accesi */
 
 .hud {

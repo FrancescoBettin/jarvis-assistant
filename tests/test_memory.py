@@ -17,7 +17,7 @@ from jarvis.config import Settings
 from jarvis.guard import Guard
 from jarvis.notebook import MAX_MEMORY, Notebook, notebook_tools
 from jarvis.reminders import Reminders, reminder_tools
-from jarvis.search import can_search, search_tool
+from jarvis.search import can_search, find_pages, search_tool
 from jarvis.services import Services, reply
 from jarvis.telegram import TelegramError
 from jarvis.toolkit import ToolError
@@ -302,6 +302,17 @@ async def test_who_is_in_no_hurry_waits_for_the_limits(monkeypatch):
     tool = search_tool(Settings(), Guard(), client, retries=1)
     assert "Verstappen" in await tool.call(arguments(question="Chi ha vinto?"))
     assert len(asked) == 3
+
+
+async def test_pages_are_found_without_reading_them():
+    client, asked = groq(
+        429, FOUND | {"content": "fatto", "executed_tools": FOUND["executed_tools"][:1]}
+    )
+    pages = await find_pages(Settings(), "site:altra.it gare", client)
+    assert pages == [PAGE, {"title": "Altra", "url": "https://altra.it"}]
+    assert asked[-1]["tool_choice"] == "required"
+    client, _ = groq(429, 500)
+    assert await find_pages(Settings(), "site:altra.it gare", client) is None
 
 
 def test_search_needs_groq():

@@ -137,6 +137,7 @@ async def converse(
         if with_panel:
             async with Panel(brain, settings=settings).open(window) as panel:
                 panel.services = services
+                services.windows.on_screen = lambda: panel.watched
                 phone = serve(Phone(panel).app, PORT) if tailscale_installed() else nullcontext()
                 async with phone:
                     try:
@@ -276,7 +277,11 @@ def main() -> None:
     user_location.default_city = settings.city
     guard = Guard()
     services = Services(settings, guard)
-    commands = Commands(guard, name=settings.name) if sys.platform in ("win32", "darwin") else None
+    commands = (
+        Commands(guard, name=settings.name, windows=services.windows)
+        if sys.platform in ("win32", "darwin")
+        else None
+    )
     tools = [*basic_tools(guard), *services.tools, *(commands.tools() if commands else [])]
     if commands:
         tools += services.calendar_tools(commands.propose)

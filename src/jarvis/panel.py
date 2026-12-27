@@ -52,9 +52,11 @@ ASK_BROWSER = sys.platform != "win32"  # la posizione: Windows la dà senza chie
 
 SECURITY_HEADERS = {
     "Cache-Control": "no-cache",
-    # Le immagini di fuori sono i pezzi della mappa; data: è quella vuota che usa Leaflet
+    # Di fuori ci sono solo i pezzi della mappa, e copertine e player di YouTube; data: è l'immagine
+    # vuota che usa Leaflet
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; "
-    "img-src 'self' data: https://tile.openstreetmap.org",
+    "img-src 'self' data: https://tile.openstreetmap.org https://i.ytimg.com; "
+    "frame-src https://www.youtube-nocookie.com",
     "Cross-Origin-Resource-Policy": "same-origin",
 }
 
@@ -226,6 +228,11 @@ class Panel:
         self._send(self._snapshot())
 
     @property
+    def watched(self) -> bool:
+        """C'è almeno una pagina aperta su questo PC."""
+        return self._windows > 0
+
+    @property
     def not_ready(self) -> str:
         """Perché non si può ancora parlare con Jarvis."""
         return "Jarvis è spento" if self._state == "off" else "Jarvis si sta ancora accendendo"
@@ -336,6 +343,10 @@ class Panel:
                 self._orders.put_nowait(order)
             case {"action": "google"} if self.services:  # il consenso si dà nel browser di qui
                 self.services.reconnect_google()
+            case {"action": "windows", "do": str(what), "id": int(window)} if self.services:
+                n = action.get("n")
+                if not await self.services.windows.act(what, window, n if type(n) is int else None):
+                    return PlainTextResponse("Questa finestra non c'è più", 409)
             case {"action": "window"}:
                 if not self._windows:
                     await asyncio.to_thread(_open_window, self._url)
@@ -463,6 +474,7 @@ def _open_window(url: str) -> None:
                 EDGE,
                 f"--app={url}",
                 "--start-fullscreen",
+                "--autoplay-policy=no-user-gesture-required",  # i video chiesti a voce
                 f"--user-data-dir={EDGE_PROFILE}",
                 "--no-first-run",
             ],

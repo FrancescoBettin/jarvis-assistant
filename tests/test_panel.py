@@ -81,6 +81,7 @@ async def test_page_is_served_with_its_files(client):
         "/app.js",
         "/map.js",
         "/route.js",
+        "/windows.js",
         "/vendor/leaflet/leaflet.js",
         "/style.css",
         "/icon.svg",
@@ -355,3 +356,19 @@ async def test_says_when_a_backup_model_answers(panel, client):
     answered("b")
     await client.post("/action", json={"action": "model", "model": "b"})
     assert panel._snapshot()["backup"] == ""  # ora è il preferito
+
+
+async def test_windows_are_commanded_from_the_page(client, panel):
+    done = []
+
+    class Windows:
+        async def act(self, what, window, n):
+            done.append((what, window, n))
+            return window == 1
+
+    panel.services = type("Services", (), {"windows": Windows()})
+    order = {"action": "windows", "do": "pick", "id": 1}
+    assert (await client.post("/action", json=order | {"n": 2})).status_code == 204
+    assert (await client.post("/action", json=order | {"n": "2"})).status_code == 204
+    assert (await client.post("/action", json=order | {"id": 7})).status_code == 409
+    assert done == [("pick", 1, 2), ("pick", 1, None), ("pick", 7, None)]
