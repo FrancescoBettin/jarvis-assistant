@@ -11,6 +11,7 @@ from jarvis import panel as panel_module
 from jarvis.config import ConfigError
 from jarvis.panel import Panel, reopen_window
 from jarvis.places import UserLocation
+from jarvis.toolkit import ToolError
 
 
 class FakeBrain:
@@ -82,6 +83,8 @@ async def test_page_is_served_with_its_files(client):
         "/map.js",
         "/route.js",
         "/tilt.js",
+        "/mail.js",
+        "/agenda.js",
         "/windows.js",
         "/vendor/leaflet/leaflet.js",
         "/style.css",
@@ -373,3 +376,40 @@ async def test_windows_are_commanded_from_the_page(client, panel):
     assert (await client.post("/action", json=order | {"n": "2"})).status_code == 204
     assert (await client.post("/action", json=order | {"id": 7})).status_code == 409
     assert done == [("pick", 1, 2), ("pick", 1, None), ("pick", 7, None)]
+
+
+async def test_mail_and_agenda_windows(client, panel):
+    assert (await client.get("/mail")).status_code == 409  # non ancora pronto
+    done = []
+
+    class Services:
+        async def mail_list(self, text):
+            return [text]
+
+        async def mail_message(self, uid):
+            raise ToolError("Questa email non c'è più")
+
+        async def mail_summary(self, uid):
+            return f"Riassunto {uid}"
+
+        async def agenda_ahead(self):
+            return {"impegni": []}
+
+        async def add_event(self, *event):
+            done.append(event)
+
+        async def delete_event(self, identifier):
+            raise ToolError("Google non risponde")
+
+    panel.services = Services()
+    assert (await client.get("/mail", params={"cerca": "bolletta"})).json() == ["bolletta"]
+    assert (await client.get("/mail?uid=3&riassunto=1")).json() == "Riassunto 3"
+    assert (await client.get("/mail?uid=3")).text == "Questa email non c'è più"
+    assert (await client.get("/mail?uid=tre")).status_code == 400
+    assert (await client.get("/agenda")).json() == {"impegni": []}
+    event = {"action": "add_event", "title": "Cena", "start": "2026-12-31", "place": ""}
+    assert (await client.post("/action", json=event | {"minutes": 60})).status_code == 204
+    assert done == [("Cena", "2026-12-31", 60, "")]
+    assert (await client.post("/action", json=event | {"minutes": 0})).status_code != 204
+    refused = await client.post("/action", json={"action": "delete_event", "id": "x"})
+    assert (refused.status_code, refused.text) == (409, "Google non risponde")

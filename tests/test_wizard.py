@@ -16,6 +16,12 @@ from jarvis.wizard import EnvFile
 EXAMPLE = Path(__file__).parents[1] / ".env.example"
 
 
+@pytest.fixture(autouse=True)
+def no_phone(monkeypatch):
+    """Il Tailscale di chi prova resta fuori."""
+    monkeypatch.setattr(wizard, "phone_address", lambda: "")
+
+
 @pytest.fixture
 def env(tmp_path):
     (tmp_path / ".env.example").write_bytes(EXAMPLE.read_bytes())
@@ -206,3 +212,35 @@ def test_google_consent_can_be_renewed_without_the_secret(env, monkeypatch, tmp_
     wizard.save_google(env, tmp_path, client, "GOCSPX-x")
     wizard.save_google(env, tmp_path, client, "")
     assert [s.google_secret for s in asked] == ["GOCSPX-x", "GOCSPX-x"]
+
+
+def test_phone_links_go_to_telegram(env, monkeypatch):
+    address, sent = "https://jarvis.tail1234.ts.net", []
+
+    async def send(self, text):
+        sent.append(text)
+
+    monkeypatch.setattr(Telegram, "send", send)
+    monkeypatch.setattr(wizard, "connect_phone", lambda: address)
+    assert not wizard.read_state(env)["done"]["telefono"]
+    monkeypatch.setattr(wizard, "phone_address", lambda: address)
+    answer = wizard.run_step("telefono", {}, env)  # senza Telegram bastano i codici
+    assert answer["ok"] and not sent
+    assert answer["state"]["done"]["telefono"]
+    env.save(JARVIS_TELEGRAM_TOKEN="1:x", JARVIS_TELEGRAM_CHAT="42")
+    assert "su Telegram" in wizard.run_step("telefono", {}, env)["message"]
+    assert address in sent[0] and "com.tailscale.ipn" in sent[0] and "id1470499037" in sent[0]
+
+    async def broken(self, text):
+        raise wizard.TelegramError("giù")
+
+    monkeypatch.setattr(Telegram, "send", broken)
+    answer = wizard.run_step("telefono", {}, env)
+    assert answer["ok"] and "non sono arrivati" in answer["message"]
+
+
+def test_codes_are_squares_of_dots(env, monkeypatch):
+    monkeypatch.setattr(wizard, "phone_address", lambda: "https://jarvis.tail1234.ts.net")
+    for code in wizard.read_state(env)["phone"]["codes"]:
+        assert {len(row) for row in code} == {len(code)} and set("".join(code)) == {"0", "1"}
+        assert code[0].startswith("1111111")  # l'angolo che la fotocamera cerca

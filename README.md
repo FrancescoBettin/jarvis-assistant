@@ -116,11 +116,14 @@ telefono. La conversazione è la stessa del PC, che dev'essere acceso con Jarvis
 Il collegamento passa da [Tailscale](https://tailscale.com/download), una rete privata tra i propri dispositivi,
 gratuita per uso personale: funziona anche fuori casa, senza aprire porte verso internet.
 
+Lo prepara il programma di installazione, alla pagina "Telefono", o `uv run jarvis --configura`: apre le pagine giuste e
+poi manda su Telegram i link per il telefono; il programma mostra anche i codici da inquadrare. A mano:
+
 1. Installa Tailscale su PC e telefono, con lo stesso account.
-2. Nella [console di Tailscale](https://login.tailscale.com/admin/dns) attiva MagicDNS e i certificati HTTPS. Il
-   nome del PC finisce in un registro pubblico: meglio sceglierne uno anonimo, come `jarvis`.
-3. Sul PC: `uv run jarvis --telefono`, che mostra l'indirizzo. Resta valido anche dopo un riavvio.
-4. Sul telefono apri l'indirizzo in Chrome e scegli "Aggiungi a schermata Home" dal menu.
+2. Sul PC: `uv run jarvis --telefono`. Se manca la connessione sicura si apre la pagina di Tailscale per attivarla;
+   poi mostra l'indirizzo, che resta valido anche dopo un riavvio. Il nome del PC finisce in un registro pubblico:
+   meglio sceglierne uno anonimo, come `jarvis`, nella [console](https://login.tailscale.com/admin/machines).
+3. Sul telefono apri l'indirizzo in Chrome, o in Safari su iPhone, e scegli "Aggiungi a schermata Home".
 
 Entra solo l'account Tailscale del PC (`phone.py`). Dal telefono non si comandano microfono e casse del PC, ma
 "apri un sito" lo apre sul PC. Per scollegarlo: `tailscale serve reset`.
@@ -149,9 +152,10 @@ il codice ad aspettare il sì, non il modello.
   `JARVIS_GROQ_KEY`; la domanda arriva a Groq e al suo motore di ricerca.
 - **Finestre**: "apri YouTube e cerca concerti jazz", "cerca cuffie su Amazon". I risultati compaiono in una finestra
   del pannello, che si trascina, si allarga dall'angolo e si sovrappone alle altre; i video di YouTube si guardano lì.
-  "Vai a..." apre il sito vero nel browser. A voce: "apri il secondo", "chiudi YouTube", "chiudi la finestra", "chiudi
-  tutto". Dal telefono arrivano i link. Li trova la ricerca di Groq, non quella del sito: serve `JARVIS_GROQ_KEY`, e i
-  risultati possono essere diversi.
+  "Vai a..." apre il sito vero nel browser. Dal telefono arrivano i link. Li trova la ricerca di Groq, non quella del
+  sito: serve `JARVIS_GROQ_KEY`, e i risultati possono essere diversi.
+- **Schede**: anche posta, agenda, calendario, mappa del telefono e percorso sono finestre: "apri la posta", "mostrami
+  l'agenda". A voce si comandano tutte: "apri il secondo", "chiudi YouTube", "chiudi la finestra", "chiudi tutto".
 - **Notizie**: "che notizie ci sono?". Vengono dai feed RSS in `JARVIS_NEWS`, di base l'ANSA.
 - **Ragionamenti**: "ragionaci bene: ...". Ci pensa in sottofondo, anche per qualche minuto, e
   intanto si può parlare d'altro. Alla fine dice la conclusione; l'analisi completa è nel pannello, su Telegram e in
@@ -176,7 +180,8 @@ Facoltativi: ciascuno si accende compilando le sue righe nel `.env`, dove è spi
   la mappa e le indicazioni; dal telefono, o da Telegram, arriva su Telegram il link che avvia Google Maps. Per "casa"
   serve l'indirizzo: "ricordati che abito in via...". Partenza e arrivo vanno a Nominatim e a
   [Valhalla](https://github.com/valhalla/valhalla), sul server gratuito di FOSSGIS, che non conosce il traffico.
-- **Agenda**: impegni da uno o più calendari iCal, a voce e nel pannello.
+- **Agenda**: impegni da uno o più calendari iCal, a voce e nel pannello. "Apri l'agenda" mostra i prossimi trenta giorni
+  con i dettagli e la strada per arrivarci; con Google Calendar da lì si segnano e si tolgono.
 - **Google Calendar**: "segna dentista martedì alle 15", "togli il dentista di martedì". Ripete cosa sta per fare e
   aspetta il sì. Scrive sul primo calendario in `JARVIS_CALENDARS` o, se non ce ne sono, su quello principale. Gli
   inviti e gli impegni che si ripetono si fanno da Google.
@@ -185,7 +190,9 @@ Facoltativi: ciascuno si accende compilando le sue righe nel `.env`, dove è spi
 - **Rubrica**: "che numero ha Anna?", "chi compie gli anni questo mese?". I compleanni sono anche nell'agenda, nel
   punto della giornata, in un riquadro e segnati in oro sui giorni del mese.
 - **Posta**: "ci sono email importanti?". Ogni 15 minuti valuta quelle nuove e avvisa, nel pannello e su
-  Telegram, solo per quelle che contano; nel pannello le ultime quattro restano tre giorni, anche dopo un riavvio. Non segna come letto, non risponde e non cancella.
+  Telegram, solo per quelle che contano; nel pannello le ultime quattro restano tre giorni, anche dopo un riavvio.
+  "Apri la posta" apre la finestra con tutte le ultime, la ricerca, il testo e il riassunto; per rispondere si passa a
+  Gmail. Non segna come letto, non risponde e non cancella.
 
 ### Collegare Google
 

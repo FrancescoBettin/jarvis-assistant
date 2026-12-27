@@ -18,11 +18,13 @@ from pathlib import Path
 from typing import Any
 
 import httpx2
+import segno
 from dotenv import dotenv_values, set_key
 
 from jarvis import google
 from jarvis.config import DATA_DIR, NAME, ConfigError, Settings
 from jarvis.mail import Mailbox
+from jarvis.phone import connect_phone, phone_address
 from jarvis.telegram import Telegram, TelegramError
 from jarvis.toolkit import ToolError
 
@@ -30,6 +32,17 @@ ROOT = DATA_DIR.parent
 TIMEOUT = 15.0
 TELEGRAM_WAIT = 5 * 60
 GEMINI_MODELS = "https://generativelanguage.googleapis.com/v1beta/models"
+TAILSCALE = "https://tailscale.com/download"
+
+PHONE_STEPS = """Jarvis sul telefono, in due passi.
+
+1. Installa Tailscale ed entra con lo stesso account del computer.
+Android: https://play.google.com/store/apps/details?id=com.tailscale.ipn
+iPhone: https://apps.apple.com/app/tailscale/id1470499037
+
+2. Con Tailscale attivo e Jarvis acceso, apri questo indirizzo in Chrome o in Safari, e dal menu \
+scegli «Aggiungi a schermata Home»:
+{address}"""
 
 BOLD, DIM, GREEN, YELLOW, RESET = "\033[1m", "\033[2m", "\033[32m", "\033[33m", "\033[0m"
 
@@ -350,6 +363,40 @@ def save_mail(env: EnvFile, mail_user: str, password: str, mail_server: str) -> 
     return "La posta è collegata"
 
 
+def set_phone(env: EnvFile) -> None:
+    if not wanted("Jarvis sul telefono, come un'app", bool(phone_address())):
+        return
+    visit(
+        "Passa da Tailscale, una rete privata e gratuita tra i tuoi dispositivi. Installalo su\n"
+        "  questo computer e accedi.",
+        TAILSCALE,
+    )
+    print("\nSe si apre una pagina di Tailscale, dai il consenso: serve alla connessione sicura.")
+    until_valid(lambda: save_phone(env))
+    if address := phone_address():
+        print(f"\n{PHONE_STEPS.format(address=address)}")
+
+
+def save_phone(env: EnvFile) -> str:
+    """Pubblica la pagina per il telefono e, se c'è Telegram, manda lì i link per installarla."""
+    address = connect_phone()
+    if not (env["JARVIS_TELEGRAM_TOKEN"] and env["JARVIS_TELEGRAM_CHAT"]):
+        return "Il computer è pronto per il telefono"
+    try:
+        asyncio.run(_send_links(env, PHONE_STEPS.format(address=address)))
+    except TelegramError:  # restano i codici da inquadrare
+        return "Il computer è pronto per il telefono, ma su Telegram i link non sono arrivati"
+    return "I link sono arrivati su Telegram: puoi continuare da lì"
+
+
+async def _send_links(env: EnvFile, text: str) -> None:
+    bot = Telegram(env["JARVIS_TELEGRAM_TOKEN"], int(env["JARVIS_TELEGRAM_CHAT"]))
+    try:
+        await bot.send(text)
+    finally:
+        await bot.close()
+
+
 def finish(env: EnvFile, root: Path = ROOT) -> None:
     print("Scarico i modelli per ascoltare e parlare: fino a 2 GB, una volta sola.")
     if subprocess.run([sys.executable, "-m", "jarvis", "--prepara"], cwd=root).returncode:
@@ -463,6 +510,7 @@ STEPS: tuple[tuple[str, Callable[[EnvFile], None]], ...] = (
     ("Intelligenza", set_models),
     ("Google", set_google),
     ("Telegram", set_telegram),
+    ("Telefono", set_phone),
     ("Posta", set_mail),
     ("Voce e avvio", finish),
 )
@@ -500,6 +548,7 @@ def read_state(env: EnvFile, data: Path = DATA_DIR) -> dict[str, Any]:
     def has(*keys: str) -> bool:
         return all(env[key] for key in keys)
 
+    address = phone_address()
     return {
         "values": {name: env[key] for name, key in SHOWN.items()},
         "done": {
@@ -509,10 +558,20 @@ def read_state(env: EnvFile, data: Path = DATA_DIR) -> dict[str, Any]:
             "google": has("JARVIS_GOOGLE_ID", "JARVIS_GOOGLE_SECRET")
             and (data / google.FILE).exists(),
             "telegram": has("JARVIS_TELEGRAM_TOKEN", "JARVIS_TELEGRAM_CHAT"),
+            "telefono": bool(address),
             "posta": has("JARVIS_MAIL_USER", "JARVIS_MAIL_PASSWORD"),
+        },
+        "phone": {
+            "address": address,
+            "codes": [qr_code(TAILSCALE), qr_code(address)] if address else [],
         },
         "brain": env.has_brain,
     }
+
+
+def qr_code(text: str) -> list[str]:
+    """Le righe del codice da inquadrare, un carattere per quadretto: 1 è scuro."""
+    return ["".join(map(str, row)) for row in segno.make_qr(text).matrix]
 
 
 def _finish(env: EnvFile, values: dict[str, str]) -> None:
@@ -538,6 +597,7 @@ ACTIONS: dict[str, Callable[[EnvFile, dict[str, str]], object]] = {
     "gemini": lambda env, values: save_gemini(env, **values),
     "google": lambda env, values: save_google(env, DATA_DIR, **values),
     "telegram": lambda env, values: save_telegram(env, **values),
+    "telefono": lambda env, values: save_phone(env),
     "posta": lambda env, values: save_mail(env, **values),
     "fine": _finish,
 }
@@ -547,7 +607,9 @@ def run_step(name: str, values: dict[str, str], env: EnvFile | None = None) -> d
     """Un passo solo, senza domande. Restituisce com'è andata e, se bene, il nuovo stato."""
     env = env or EnvFile()
     try:
-        ACTIONS[name](env, values)
+        said = ACTIONS[name](env, values)
     except PROBLEMS as e:
         return {"ok": False, "message": f"{str(e).removesuffix('.')}."}
-    return {"ok": True, "state": read_state(env)} if name != "stato" else read_state(env)
+    if name == "stato":
+        return read_state(env)
+    return {"ok": True, "message": said or "", "state": read_state(env)}

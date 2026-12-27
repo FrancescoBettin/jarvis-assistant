@@ -6,10 +6,13 @@ richieste in https e dice chi le manda. Il server resta in ascolto solo su quest
 
 import asyncio
 import json
+import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
+import webbrowser
 from collections.abc import AsyncGenerator
 from pathlib import Path
 from typing import Any
@@ -31,6 +34,7 @@ from jarvis.speech import VOICE_RATE
 
 PORT = 8771
 MAX_RECORDING = 3_000_000  # byte: un minuto ne occupa meno di uno
+CONSENT_WAIT = 5 * 60
 TAILSCALE = shutil.which("tailscale") or (
     "/Applications/Tailscale.app/Contents/MacOS/Tailscale"
     if sys.platform == "darwin"
@@ -59,15 +63,56 @@ def read_account() -> tuple[str, str]:
     return login, host
 
 
-def connect_phone() -> str:
-    """Pubblica Jarvis nella rete privata, una volta per tutte. Restituisce l'indirizzo."""
+def phone_address() -> str:
+    """L'indirizzo a cui il telefono trova Jarvis; vuoto se non è ancora pubblicato."""
     if not tailscale_installed():
-        raise ConfigError("Prima installa Tailscale: https://tailscale.com/download")
-    _, host = read_account()
-    # Senza cattura: se l'https è da attivare, Tailscale mostra qui il link per farlo
-    if subprocess.run([TAILSCALE, "serve", "--bg", str(PORT)]).returncode:
-        raise ConfigError("Tailscale non ha pubblicato Jarvis: il motivo è qui sopra.")
-    return f"https://{host}"
+        return ""
+    try:
+        done = subprocess.run(
+            [TAILSCALE, "serve", "status", "--json"], capture_output=True, timeout=10, check=True
+        )
+        for site, served in (json.loads(done.stdout).get("Web") or {}).items():
+            host, _, port = site.rpartition(":")
+            proxy = served["Handlers"].get("/", {}).get("Proxy", "")
+            if port == "443" and proxy.endswith(f":{PORT}"):
+                return f"https://{host}"
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, AttributeError):
+        pass
+    return ""
+
+
+def connect_phone() -> str:
+    """Pubblica Jarvis nella rete privata, una volta per tutte. Restituisce l'indirizzo.
+
+    Se l'https è da attivare Tailscale scrive il link per farlo e aspetta: lo si apre nel browser.
+    """
+    if not tailscale_installed():
+        raise ConfigError("Prima installa Tailscale su questo computer")
+    read_account()  # dice se manca l'accesso
+    process = subprocess.Popen(
+        [TAILSCALE, "serve", "--bg", str(PORT)],
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf-8",
+        errors="replace",
+    )
+    limit = threading.Timer(CONSENT_WAIT, process.kill)
+    limit.start()
+    try:
+        with process:
+            for line in process.stdout:
+                print(line.rstrip())
+                if link := re.search(r"https://login\.tailscale\.com/\S+", line):
+                    webbrowser.open(link[0])
+    finally:
+        limit.cancel()
+    if address := phone_address():
+        return address
+    raise ConfigError(
+        "Tailscale non ha pubblicato Jarvis: nella sua console, alla voce DNS, attiva MagicDNS e "
+        "i certificati HTTPS, poi riprova"
+    )
 
 
 class PhoneSpeaker:

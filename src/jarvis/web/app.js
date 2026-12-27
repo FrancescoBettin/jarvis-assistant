@@ -1,7 +1,9 @@
 import { $, act, connect, element, modelName, named } from "./common.js";
+import { refreshAgenda } from "./agenda.js";
 import { refreshCalendar, setUpCalendar, showMonth } from "./calendar.js";
+import "./mail.js";
 import "./map.js";
-import { showRoute } from "./route.js";
+import "./route.js";
 import { createReactor } from "./reactor.js";
 import { followTilt } from "./tilt.js";
 import { showWindows } from "./windows.js";
@@ -210,8 +212,8 @@ const handlers = {
   widget({ name, data }) {
     if (name === "memories") showMemories(data);
     if (name === "windows") showWindows(data);
-    if (name === "route") queueMicrotask(showRoute); // appena pronto si apre da solo
     if (["agenda", "birthdays", "reminders"].includes(name)) refreshCalendar();
+    if (name === "agenda") refreshAgenda();
   },
   user: ({ text }) => (exchange = text),
   text: ({ text }) => (exchange += text),
@@ -226,10 +228,7 @@ const handlers = {
   silence: () => setTimeout(() => notify("Non ho sentito niente")), // dopo il ritorno a riposo
 };
 
-setUpCalendar((request) => {
-  $("question").value = request;
-  $("question").focus();
-});
+setUpCalendar();
 tick();
 setState("offline");
 $("status").textContent = "";

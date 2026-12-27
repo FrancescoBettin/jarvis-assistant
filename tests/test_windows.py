@@ -209,3 +209,25 @@ async def test_windows_by_voice(windows, guard, searched, tmp_path):
     await search(windows, "amazon.it", "casse")
     assert await commands("Chiudi tutte le finestre") == "Fatto."
     assert not windows.entries
+
+
+async def test_cards(windows, guard, opened, tmp_path):
+    seen = []
+    windows.changed = lambda: seen.append([entry["sito"] for entry in windows.entries])
+    windows.cards = {"posta": lambda: "https://mail.example", "telefono": lambda: None}
+    commands = Commands(guard, NoComputer(), tmp_path / "comandi.txt", windows=windows)
+    assert await commands("Mostrami la mappa") is None  # il telefono non condivide la posizione
+    assert await commands("Apri la posta") == "Ecco."
+    await search(windows)
+    assert await commands("Aprimi le email") == "Ecco."  # la stessa, riportata davanti
+    assert seen[-1] == ["YouTube", "Posta"]
+    assert await commands("Apri il secondo") == "Fatto."  # il video, anche se davanti c'è la posta
+    youtube, mail = windows.entries
+    assert youtube["aperto"] == VIDEOS[2]
+    assert not await windows.act("pick", mail["id"], 0)
+    assert await windows.act("go", mail["id"])
+    assert opened == ["https://mail.example"]
+    assert await commands("Chiudi la posta") == "Fatto."
+    assert seen[-1] == ["YouTube"]
+    guard.new_request("Apri la posta", from_phone=True)
+    assert await commands("Apri la posta") is None  # dal telefono non si vedrebbe

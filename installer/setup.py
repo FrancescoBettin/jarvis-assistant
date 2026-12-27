@@ -190,6 +190,7 @@ class Page:
     busy: str = "Controllo..."
     optional: bool = True
     skips: int = 1  # di quante pagine va avanti chi salta
+    codes: bool = False  # mostra i codici da inquadrare con il telefono
 
 
 PAGES = (
@@ -301,6 +302,34 @@ PAGES = (
         "risponde ad altri.",
     ),
     Page(
+        "Telefono: Tailscale",
+        "Jarvis sul telefono",
+        "Come un'app: tocchi il reattore e parli, anche fuori casa, a computer acceso. Passa da "
+        "Tailscale, una rete privata tra i tuoi dispositivi, gratuita per uso personale.",
+        "telefono",
+        (
+            (
+                "Installa Tailscale su questo computer, aprilo e accedi.",
+                "https://tailscale.com/download",
+            ),
+            (
+                "Se vuoi, cambia nome al computer: con la connessione sicura finisce in un "
+                "registro pubblico.",
+                "https://login.tailscale.com/admin/machines",
+            ),
+        ),
+        button="Collega il telefono",
+        busy="Se si apre una pagina di Tailscale, dai il consenso: serve alla connessione sicura.",
+        skips=2,
+    ),
+    Page(
+        "Telefono: app",
+        "Ora prendi il telefono",
+        "Inquadra i codici con la fotocamera, uno alla volta.",
+        button="Avanti",
+        codes=True,
+    ),
+    Page(
         "Posta",
         "Posta",
         "In sola lettura: ti avvisa delle email che contano, non risponde e non cancella.",
@@ -343,7 +372,8 @@ class Setup(tk.Tk):
         self._style()
 
         self.folder = Path.home() / "Jarvis"
-        self.state_: dict = {"values": {}, "done": {}, "brain": False}
+        self.state_: dict = {"values": {}, "done": {}, "brain": False, "phone": {"codes": []}}
+        self._said = ""  # com'è andato l'ultimo passo
         self.failure = ""  # l'ultimo problema mostrato, per la prova automatica
         self._events: queue.Queue[Callable[[], None]] = queue.Queue()
         self._process: subprocess.Popen | None = None  # il lavoro della pagina
@@ -609,6 +639,8 @@ class Setup(tk.Tk):
             label.pack(side="left", fill="x", expand=True, padx=(self._px(8), 0))
             label.bind("<Configure>", lambda e, label=label: label.configure(wraplength=e.width))
 
+        if page.codes:
+            self._show_codes(say)
         done = self.state_["done"].get(page.step)
         self.entries: dict[str, ttk.Entry] = {}
         for field in page.fields:
@@ -626,7 +658,7 @@ class Setup(tk.Tk):
             if not answer["ok"]:
                 failed(answer["message"])
                 return
-            self.state_ = answer["state"]
+            self.state_, self._said = answer["state"], answer["message"]
             self.show_page(index + 1)
 
         def submit(*_: object) -> None:
@@ -657,12 +689,51 @@ class Setup(tk.Tk):
         back = ttk.Button(footer, text="Indietro", command=lambda: self.show_page(index - 1))
         back.configure(state="normal" if index else "disabled")
         back.pack(side="left")
-        if page.optional:
+        if page.optional and not page.codes:
             ttk.Button(
                 footer,
                 text="Avanti" if done else "Salta",
-                command=lambda: self.show_page(index + page.skips),
+                command=lambda: self.show_page(index + (1 if done else page.skips)),
             ).pack(side="right", padx=self._px(8))
+
+    def _show_codes(self, say: Callable[[str, str], None]) -> None:
+        """Dove installare Tailscale e l'indirizzo di Jarvis, da inquadrare con il telefono."""
+        phone = self.state_["phone"]
+        if not phone["codes"]:
+            say("Prima collega Tailscale, nella pagina precedente.", MIST)
+            return
+        row = tk.Frame(self._body, bg=DEEP)
+        row.pack(fill="x")
+        steps = (
+            "1. Installa Tailscale ed entra con lo stesso account del computer.",
+            "2. Con Tailscale attivo e Jarvis acceso, apri la sua pagina.",
+        )
+        for column, (text, code) in enumerate(zip(steps, phone["codes"], strict=True)):
+            row.columnconfigure(column, weight=1, uniform="code")
+            label = self._label(row, text)
+            label.grid(row=0, column=column, sticky="new", padx=(0, self._px(20)))
+            label.bind("<Configure>", lambda e, label=label: label.configure(wraplength=e.width))
+            self._draw_code(row, code).grid(row=1, column=column, sticky="w", pady=self._px(12))
+        self._paragraph(f"L'indirizzo di Jarvis è {phone['address']}", ICE)
+        self._paragraph(
+            "Per averlo come un'app, dal menu di Chrome, o da Condividi in Safari, scegli "
+            "«Aggiungi a schermata Home»."
+        )
+        if self._said:
+            say(self._said, GOOD)
+            self._said = ""
+
+    def _draw_code(self, parent: tk.Misc, code: list[str]) -> tk.Canvas:
+        """Scuro su chiaro, con quattro quadretti di margine: così lo legge ogni fotocamera."""
+        dot = self._px(200) // (len(code) + 8)
+        side = dot * (len(code) + 8)
+        canvas = tk.Canvas(parent, width=side, height=side, bg="white", highlightthickness=0)
+        for y, line in enumerate(code, 4):
+            for x, dark in enumerate(line, 4):
+                if dark == "1":
+                    corner = (x * dot, y * dot, (x + 1) * dot, (y + 1) * dot)
+                    canvas.create_rectangle(*corner, fill="black", width=0)
+        return canvas
 
     # Fine
 
@@ -739,6 +810,9 @@ def self_test(folder: Path) -> int:
         elif app._voice_state == "failed":
             outcome[0] = app._voice_text
         else:
+            # Il telefono qui non c'è: codici finti, per vedere se la pagina ci sta
+            address = "https://un-computer-dal-nome-lungo.tail1234.ts.net"
+            app.state_["phone"] = {"address": address, "codes": [["10" * 16] * 33] * 2}
             for index in range(len(PAGES) + 1):
                 app.show_page(index)
                 app.update()

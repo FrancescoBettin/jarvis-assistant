@@ -1,4 +1,4 @@
-"""Finestre mobili del pannello: una ricerca dentro un sito, con il tasto che apre il sito vero.
+"""Finestre mobili del pannello: le ricerche dentro un sito, e le schede di Jarvis come la posta.
 
 Quasi nessun sito si lascia mostrare dentro un'altra pagina: qui si vedono i risultati, trovati con
 la ricerca di Groq. Fa eccezione YouTube, che ha un player fatto apposta e non chiede chiavi.
@@ -26,6 +26,15 @@ MAX_RESULTS = 8
 YOUTUBE = "youtube.com"
 OEMBED_URL = "https://www.youtube.com/oembed"  # titolo e canale di un video: https://oembed.com
 DOMAIN = re.compile(r"([a-z0-9-]+\.)+[a-z]{2,}")
+
+# Le schede: il titolo, e gli altri modi di chiamarle a voce
+CARDS = {
+    "posta": ("Posta", {"mail", "email", "postaelettronica"}),
+    "agenda": ("Agenda", {"impegni"}),
+    "calendario": ("Calendario", set()),
+    "telefono": ("Telefono", {"mappa", "mappatelefono", "mappadeltelefono"}),
+    "percorso": ("Percorso", {"mappa", "strada"}),
+}
 
 Result = dict[str, str]
 
@@ -84,6 +93,8 @@ class Windows:
         self._last_id = 0
         self.entries: list[dict[str, Any]] = []  # l'ultima è quella davanti
         self.changed: Callable[[], None] = lambda: None
+        # Per ogni scheda che si può aprire, il suo sito: vuoto se non ne ha, None se ora non c'è
+        self.cards: dict[str, Callable[[], str | None]] = {}
         self.on_screen: Callable[[], bool] = lambda: False  # c'è un pannello aperto su questo PC
 
     # Cosa si può fare con una finestra: dal pannello con il mouse, o a voce
@@ -99,11 +110,13 @@ class Windows:
                 self.entries.append(entry)
             case "close":
                 self.entries.remove(entry)
-            case "go":
-                playing, entry["aperto"] = entry["aperto"], ""  # continua nel browser
-                url = f"https://www.youtube.com/watch?v={playing}" if playing else entry["url"]
+            case "go" if entry["url"]:
+                url = entry["url"]
+                if playing := entry.get("aperto"):
+                    entry["aperto"] = ""  # continua nel browser
+                    url = f"https://www.youtube.com/watch?v={playing}"
                 await asyncio.to_thread(webbrowser.open, url)
-            case "pick" if n is not None and 0 <= n < len(entry["risultati"]):
+            case "pick" if n is not None and 0 <= n < len(entry.get("risultati", [])):
                 result = entry["risultati"][n]
                 if "video" in result:
                     entry["aperto"] = result["video"]
@@ -114,17 +127,56 @@ class Windows:
         self.changed()
         return True
 
+    def _add(self, entry: dict[str, Any]) -> dict[str, Any]:
+        self._last_id += 1
+        entry = {"id": self._last_id, **entry}
+        self.entries = [*self.entries, entry][-MAX_WINDOWS:]
+        self.changed()
+        return entry
+
+    def available(self, card: str) -> bool:
+        return card in self.cards and self.cards[card]() is not None
+
+    def open_card(self, card: str) -> bool:
+        """Apre una scheda, o la porta davanti; False se ora non c'è niente da mostrare."""
+        if not self.available(card):
+            return False
+        url = self.cards[card]()
+        if entry := next((entry for entry in self.entries if entry["tipo"] == card), None):
+            entry["url"] = url
+            self.entries = [*(e for e in self.entries if e is not entry), entry]
+            self.changed()
+        else:
+            self._add({"tipo": card, "sito": CARDS[card][0], "url": url})
+        return True
+
+    def close_card(self, card: str) -> None:
+        kept = [entry for entry in self.entries if entry["tipo"] != card]
+        if len(kept) < len(self.entries):
+            self.entries = kept
+            self.changed()
+
     async def close_all(self) -> None:
         self.entries.clear()
         self.changed()
 
     def named(self, name: str) -> int | None:
-        """La finestra più avanti di un sito, detto come "youtube" o "amazon it"."""
+        """La finestra più avanti di un sito o di una scheda, come "youtube" o "posta"."""
         said = name.replace(" ", "").lower()
         for entry in reversed(self.entries):
+            if said in CARDS.get(entry["tipo"], ("", set()))[1]:
+                return entry["id"]
             site = entry["sito"].lower()
             if said in (site.replace(".", ""), site, site.split(".")[0]):
                 return entry["id"]
+        return None
+
+    def card_named(self, name: str) -> str | None:
+        """La scheda che si può aprire con quel nome."""
+        said = name.replace(" ", "").lower()
+        for card, (title, others) in CARDS.items():
+            if (said == title.lower() or said in others) and self.available(card):
+                return card
         return None
 
     # Ricerca
@@ -189,9 +241,8 @@ class Windows:
                 return "Aperto nel browser, perché il pannello è chiuso."
 
             # Subito, vuota: i risultati arrivano un attimo dopo
-            self._last_id += 1
             entry = {
-                "id": self._last_id,
+                "tipo": "ricerca",
                 "sito": "YouTube" if site == YOUTUBE else site,
                 "titolo": query,
                 "url": url,
@@ -199,8 +250,7 @@ class Windows:
                 "aperto": "",  # il video che si sta guardando
                 "nota": "Cerco…",
             }
-            self.entries = [*self.entries, entry][-MAX_WINDOWS:]
-            self.changed()
+            entry = self._add(entry)
             found, problem = [], "Ricerca interrotta."
             try:
                 found, problem = await self._search(site, query)

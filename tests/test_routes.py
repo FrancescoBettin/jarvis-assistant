@@ -153,3 +153,28 @@ async def test_addresses_nearby_come_first(monkeypatch):
     monkeypatch.setattr(places, "_nominatim", AsyncMock(return_value=[]))
     with pytest.raises(ToolError, match="non trovato"):
         await places.find_address("Atlantide")
+
+
+async def test_route_to_the_place_of_an_event(world, monkeypatch):
+    asked = []
+
+    async def find_address(text, near=None):
+        asked.append(text)
+        if text.startswith("Studio"):
+            raise ToolError("Indirizzo non trovato")
+        return ARENA
+
+    monkeypatch.setattr(routes, "find_address", find_address)
+    guard = Guard()
+    guard.new_request("ciao", from_phone=True)  # l'ultima domanda non c'entra: si è al PC
+    planner, shown = Routes(guard), []
+    planner.changed = shown.append
+    await planner.show_to("Studio Bianchi, Piazza Bra 1, Verona")
+    assert asked == ["Studio Bianchi, Piazza Bra 1, Verona", "Piazza Bra 1, Verona"]
+    assert shown[0]["a"] == ARENA.name
+    assert "origin=45.4%2C11.9" in planner.link
+    planner.clear()
+    assert planner.link is None
+    monkeypatch.setattr(routes, "find_address", AsyncMock(side_effect=ToolError("Non trovato")))
+    with pytest.raises(ToolError, match="Non trovato"):
+        await planner.show_to("Boh")

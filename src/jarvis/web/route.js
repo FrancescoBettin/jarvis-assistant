@@ -2,6 +2,7 @@
 
 import { $, WIDGETS, act, element } from "./common.js";
 import { baseMap, zoomButtons } from "./map.js";
+import { onCard, openCard } from "./windows.js";
 
 const { L } = window;
 
@@ -51,13 +52,11 @@ const summary = ({ minuti, km, mezzo }) => `${duration(minuti)}, ${distance(km)}
 
 WIDGETS.route = (found) => {
   route = found.tracciato ? found : null;
-  if (!route) {
-    if ($("route-map").matches(":popover-open")) $("route-map").hidePopover();
-    return [];
-  }
+  if (!route) return [];
+  if (!$("route-map").hidden) queueMicrotask(showRoute);
   const open = element("button", "open", "Vedi il percorso");
   open.type = "button";
-  open.addEventListener("click", showRoute);
+  open.addEventListener("click", () => openCard("percorso"));
   const remove = element("button", "discard", "✕");
   remove.type = "button";
   remove.title = remove.ariaLabel = "Togli";
@@ -67,13 +66,12 @@ WIDGETS.route = (found) => {
   return [element("h2", "", "Percorso"), place, element("p", "", summary(route)), open];
 };
 
-/** Apre la scheda con il percorso. */
-export function showRoute() {
+/** Disegna il percorso nella sua finestra. */
+function showRoute() {
   if (!route) return;
   $("route-title").textContent = short(route.a);
   const traffic = route.mezzo === "auto" ? ", senza contare il traffico" : "";
   $("route-summary").textContent = `Da ${short(route.da)}: ${summary(route)}${traffic}`;
-  if (!$("route-map").matches(":popover-open")) $("route-map").showPopover();
   if (!map) {
     map = baseMap($("route-large"));
     map.attributionControl.addAttribution("percorso Valhalla, FOSSGIS");
@@ -104,4 +102,4 @@ export function showRoute() {
   $("route-steps").scrollTop = 0;
 }
 
-$("route-close").addEventListener("click", () => $("route-map").hidePopover());
+onCard("percorso", "route-map", showRoute);

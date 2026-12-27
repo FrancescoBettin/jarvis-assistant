@@ -10,6 +10,7 @@ import re
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass
 from datetime import date, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from html import unescape
 from pathlib import Path
 from typing import Annotated, Any
@@ -26,6 +27,10 @@ IMAP_TIMEOUT = 20
 FETCH_BYTES = 40_000  # l'inizio basta: gli allegati non si leggono
 PREVIEW = 400  # caratteri di testo per messaggio
 MAX_MESSAGES = 12
+LISTED, LISTED_DAYS = 30, 30  # nella finestra della posta: quante email, e di quanti giorni
+LIST_BYTES = 20_000  # per ognuna, quanto se ne scarica
+OPEN_BYTES, OPEN_TEXT = 400_000, 20_000  # aprendone una: byte scaricati e caratteri mostrati
+GMAIL = "imap.gmail.com"
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 MAX_NEW = 20  # messaggi nuovi valutati per volta
 STATE_FILE = DATA_DIR / "mail.json"
@@ -66,6 +71,18 @@ class Mailbox:
         """I messaggi arrivati dopo state, e lo stato da cui ripartire la prossima volta."""
         return await self._read(self._after, state)
 
+    async def listed(self, text: str = "", limit: int = LISTED) -> list[dict[str, Any]]:
+        """Le ultime email, dalla più nuova, o quelle che contengono text."""
+        return await self._read(self._listed, text.strip(), limit)
+
+    async def open(self, uid: int) -> dict[str, Any]:
+        """Un'email per intero, che resta da leggere. Solo il testo: niente immagini né HTML."""
+        return await self._read(self._open_message, uid)
+
+    @property
+    def is_gmail(self) -> bool:
+        return self._server == GMAIL
+
     @staticmethod
     async def _read[T, **P](work: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:
         try:
@@ -90,7 +107,7 @@ class Mailbox:
 
     def _recent(self, days: int) -> list[Message]:
         with self._open() as box:
-            if self._server == "imap.gmail.com":
+            if self.is_gmail:
                 query = f"in:inbox newer_than:{days}d -category:promotions -category:social"
                 uids = _search(box, "X-GM-RAW", f'"{query}"')
             else:
@@ -111,6 +128,67 @@ class Mailbox:
             new = [uid for uid in uids if uid > last][-MAX_NEW:]
             return now, [_fetch(box, uid) for uid in new]
 
+    def _listed(self, text: str, limit: int) -> list[dict[str, Any]]:
+        with self._open() as box:
+            if self.is_gmail:
+                recent = f"newer_than:{LISTED_DAYS}d -category:promotions -category:social"
+                uids = _search_text(box, "X-GM-RAW", f"in:inbox {text or recent}")
+            elif text:
+                uids = _search_text(box, "TEXT", text)
+            else:
+                since = date.today() - timedelta(days=LISTED_DAYS)
+                uids = _search(box, "SINCE", f"{since.day}-{MONTHS[since.month - 1]}-{since.year}")
+            if not uids:
+                return []
+            wanted = ",".join(map(str, uids[-limit:]))
+            _, data = box.uid("FETCH", wanted, f"(UID FLAGS BODY.PEEK[]<0.{LIST_BYTES}>)")
+        found = []
+        for i, part in enumerate(data):
+            if not isinstance(part, tuple):
+                continue
+            after = data[i + 1] if i + 1 < len(data) else b""
+            about = part[0] + (after if isinstance(after, bytes) else b"")
+            if not (uid := re.search(rb"UID (\d+)", about)):
+                continue
+            message = email.message_from_bytes(part[1], policy=email.policy.default)
+            found.append(
+                {
+                    "uid": int(uid[1]),
+                    "letta": rb"\Seen" in about,
+                    **_heading(message),
+                    "testo": _text(message)[:PREVIEW],
+                }
+            )
+        return sorted(found, key=lambda m: m["uid"], reverse=True)
+
+    def _open_message(self, uid: int) -> dict[str, Any]:
+        with self._open() as box:
+            _, data = box.uid("FETCH", str(uid), f"(BODY.PEEK[]<0.{OPEN_BYTES}>)")
+        raw = next((part[1] for part in data if isinstance(part, tuple)), None)
+        if raw is None:
+            raise ToolError("Questa email non c'è più")
+        message = email.message_from_bytes(raw, policy=email.policy.default)
+        text = _text(message, lines=True)
+        try:
+            attached = [
+                name for part in message.iter_attachments() if (name := part.get_filename())
+            ]
+        except Exception:  # messaggi scritti male
+            attached = []
+        return {
+            "uid": uid,
+            **_heading(message),
+            "a": _header(message, "To"),
+            "id": _header(message, "Message-ID"),
+            "testo": text[:OPEN_TEXT] + ("…" if len(text) > OPEN_TEXT else ""),
+            "allegati": attached,
+        }
+
+
+def _search_text(box: imaplib.IMAP4, key: str, text: str) -> list[int]:
+    box.literal = text.encode()  # imaplib lo aggiunge in fondo al comando: così passano gli accenti
+    return _search(box, "CHARSET", "UTF-8", key)
+
 
 def _search(box: imaplib.IMAP4, *criteria: str) -> list[int]:
     status, data = box.uid("SEARCH", *criteria)
@@ -128,24 +206,46 @@ def _fetch(box: imaplib.IMAP4, uid: int) -> Message:
 def parse(raw: bytes) -> Message:
     message = email.message_from_bytes(raw, policy=email.policy.default)
 
-    def header(name: str) -> str:
-        try:
-            return " ".join(str(message.get(name, "")).split())
-        except Exception:  # intestazioni scritte male: capita, soprattutto nello spam
-            return ""
-
-    return Message(header("From"), header("Subject"), header("Date"), _text(message)[:PREVIEW])
+    sender, subject, sent = (_header(message, name) for name in ("From", "Subject", "Date"))
+    return Message(sender, subject, sent, _text(message)[:PREVIEW])
 
 
-def _text(message: Any) -> str:
+def _header(message: Any, name: str) -> str:
+    try:
+        return " ".join(str(message.get(name, "")).split())
+    except Exception:  # intestazioni scritte male: capita, soprattutto nello spam
+        return ""
+
+
+def _heading(message: Any) -> dict[str, str]:
+    try:
+        sent = parsedate_to_datetime(_header(message, "Date")).astimezone().isoformat()
+    except (ValueError, OverflowError, OSError):
+        sent = ""
+    return {
+        "da": _header(message, "From"),
+        "oggetto": _header(message, "Subject") or "Senza oggetto",
+        "quando": sent,
+    }
+
+
+def _text(message: Any, lines: bool = False) -> str:
+    """Il testo su una riga sola, oppure con i suoi a capo."""
     try:
         body = message.get_body(preferencelist=("plain", "html"))
         text = body.get_content() if body else ""
     except (LookupError, ValueError, AttributeError):  # codifica sconosciuta o struttura rotta
         return ""
     if body and body.get_content_subtype() == "html":
+        if lines:  # nell'HTML gli a capo li fanno i tag
+            text = re.sub(r"(?i)<br\b[^>]*>|</(p|div|tr|li|h\d|table)>", "\0", text)
+            text = " ".join(text.split()).replace("\0", "\n")
         text = re.sub(r"(?is)<(script|style|head).*?</\1>|<!--.*?-->|<[^>]+>", " ", text)
-    return " ".join(unescape(text).split())
+    text = unescape(text)
+    if not lines:
+        return " ".join(text.split())
+    rows = "\n".join(" ".join(row.split()) for row in text.splitlines())
+    return re.sub(r"\n{3,}", "\n\n", rows).strip()
 
 
 def mail_tool(mailbox: Mailbox, guard: Guard) -> Tool:

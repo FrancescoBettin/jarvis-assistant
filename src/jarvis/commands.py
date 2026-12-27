@@ -135,6 +135,10 @@ class Commands:
                     r"chiudi (la |questa |il |questo )?(finestra|ricerca|video)",
                     lambda _: self._close_window(),
                 ),
+                (
+                    r"(apri|aprimi|mostra|mostrami|fammi vedere|espandi) (?P<card>.+)",
+                    lambda m: self._open_card(m["card"]),
+                ),
                 (r"(apri|avvia|lancia) (?P<app>.+)", lambda m: self._open(m["app"])),
                 (r"chiudi (?P<app>.+)", lambda m: self._close(m["app"])),
             )
@@ -257,10 +261,29 @@ class Commands:
         return act()
 
     def _pick(self, number: str) -> Answer:
-        if not (self._windows and self._windows.entries):
+        found = (
+            [e["id"] for e in self._windows.entries if e["tipo"] == "ricerca"]
+            if (self._windows)
+            else []
+        )
+        if not found:
             return None
         n = int(number) if number.isdecimal() else _ORDINALS.index(number) + 1
-        return self._window("pick", self._windows.entries[-1]["id"], n - 1)
+        return self._window("pick", found[-1], n - 1)
+
+    def _open_card(self, name: str) -> Answer:
+        """Una scheda del pannello: dal telefono non serve, e a pannello chiuso non si vede."""
+        if self._windows is None or self._guard.from_phone or not self._windows.on_screen():
+            return None
+        card = self._windows.card_named(_no_article(name))
+        if card is None:
+            return None
+
+        async def show() -> str:
+            self._windows.open_card(card)
+            return "Ecco."
+
+        return show()
 
     def _close_window(self) -> Answer:
         if not (self._windows and self._windows.entries):

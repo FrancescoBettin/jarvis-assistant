@@ -7,9 +7,11 @@ chiedono a Google: è più fresco, e l'iCal resta di riserva.
 import asyncio
 import json
 import logging
+import re
 import time
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
+from html import unescape
 from typing import Annotated, Any
 
 import httpx2
@@ -27,6 +29,7 @@ log = logging.getLogger(__name__)
 
 HTTP_TIMEOUT = 15.0
 CACHE_SECONDS = 5 * 60
+MAX_NOTE = 3_000  # caratteri della descrizione di un impegno
 
 
 class Agenda:
@@ -39,8 +42,11 @@ class Agenda:
         if google and (ids := [i for url in self._urls if (i := calendar_id(url))]):
             google.target = ids[0]
 
-    async def events(self, first: date, days: int) -> list[dict[str, str]]:
-        """Gli impegni in ordine, ripetizioni comprese."""
+    async def events(self, first: date, days: int, details: bool = False) -> list[dict[str, Any]]:
+        """Gli impegni in ordine, ripetizioni comprese.
+
+        details aggiunge fine, note e, se si può togliere, l'id di Google.
+        """
         found: list[Event] = []
         if self._google and not self._urls:
             found = await self._from_google(self._google.target, first, days)
@@ -59,12 +65,20 @@ class Agenda:
                 self._read_at = time.monotonic()
             calendars = [self._calendars[i] for i in missing]
             found += await asyncio.to_thread(_between, calendars, first, days)
-        return _described(found, first)
+        return _described(found, first, details)
 
     async def _from_google(self, identifier: str, first: date, days: int) -> list["Event"]:
         events = await self._google.events(identifier, first, days)
         return [
-            (begins(e), _last_day(begins(e), ends(e)), e.get("summary", ""), e.get("location", ""))
+            (
+                begins(e),
+                _last_day(begins(e), ends(e)),
+                e.get("summary", ""),
+                e.get("location", ""),
+                _details(begins(e), ends(e), e.get("description", ""))
+                | ({"id": e["id"]} if identifier == self._google.target and "id" in e else {})
+                | ({"ripete": True} if "recurringEventId" in e else {}),
+            )
             for e in events
         ]
 
@@ -90,8 +104,18 @@ class Agenda:
             raise ToolError("Un indirizzo in JARVIS_CALENDARS non è un calendario iCal") from None
 
 
-# Inizio (solo la data se dura tutto il giorno), ultimo giorno, titolo e luogo
-Event = tuple[datetime | date, date, str, str]
+# Inizio (solo la data se dura tutto il giorno), ultimo giorno, titolo, luogo e dettagli
+Event = tuple[datetime | date, date, str, str, dict[str, Any]]
+
+
+def _details(when: datetime | date, until: datetime | date, note: str) -> dict[str, Any]:
+    timed = isinstance(when, datetime) and isinstance(until, datetime) and until > when
+    text = re.sub(r"(?i)<br\b[^>]*>|</(p|div|li)>", "\n", note)  # Google le scrive in HTML
+    text = unescape(re.sub(r"<[^>]+>", "", text)).strip()[:MAX_NOTE]
+    return {
+        **({"fine": f"{until.astimezone():%H:%M}"} if timed else {}),
+        **({"note": text} if text else {}),
+    }
 
 
 def _between(calendars: list[icalendar.Calendar], first: date, days: int) -> list[Event]:
@@ -107,7 +131,8 @@ def _between(calendars: list[icalendar.Calendar], first: date, days: int) -> lis
             if isinstance(when, datetime):
                 when = when.astimezone()  # nel fuso di questo PC
             title, place = str(event.get("SUMMARY", "")), str(event.get("LOCATION", ""))
-            found.append((when, _last_day(when, until), title, place))
+            details = _details(when, until, str(event.get("DESCRIPTION", "")))
+            found.append((when, _last_day(when, until), title, place, details))
     return found
 
 
@@ -119,13 +144,13 @@ def _last_day(when: datetime | date, until: datetime | date) -> date:
     return max(until - timedelta(days=1), when)
 
 
-def _described(events: list[Event], first: date) -> list[dict[str, str]]:
+def _described(events: list[Event], first: date, full: bool) -> list[dict[str, Any]]:
     found = []
-    for when, last, title, place in events:
+    for when, last, title, place, details in events:
         timed = isinstance(when, datetime)
         day = when.date() if timed else when
         hour = f"{when:%H:%M}" if timed and day >= first else ""
-        found.append((max(day, first), hour, last, title, place))
+        found.append((max(day, first), hour, last, title, place, details if full else {}))
     found.sort(key=lambda event: event[:2])
     return [
         {
@@ -135,8 +160,9 @@ def _described(events: list[Event], first: date) -> list[dict[str, str]]:
             "titolo": title or "Senza titolo",
             "luogo": place,
             **({"fino_al": last.isoformat()} if last > day else {}),
+            **details,
         }
-        for day, hour, last, title, place in found
+        for day, hour, last, title, place, details in found
     ]
 
 

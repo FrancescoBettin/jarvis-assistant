@@ -1,6 +1,7 @@
 // Dov'è il telefono: una mappa piccola nel riquadro, che lo segue, e una grande che si può esplorare.
 
 import { $, WIDGETS, element } from "./common.js";
+import { onCard, openCard } from "./windows.js";
 
 const { L } = window; // Leaflet, in vendor/
 
@@ -75,7 +76,7 @@ WIDGETS.phone = (position) => {
     dragging: false, scrollWheelZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false,
   });
   queueMicrotask(() => preview.move(position, true)); // quando il riquadro è nella pagina
-  if ($("phone-map").matches(":popover-open")) large.move(position, following);
+  if (large && !$("phone-map").hidden) large.move(position, following);
   caption.textContent = $("phone-map-seen").textContent = describe(position);
   const title = element("h2", "", "Telefono");
   title.append(caption);
@@ -97,8 +98,9 @@ function follow(value) {
   if (following) large.move(last, true);
 }
 
-enlarge.addEventListener("click", () => {
-  $("phone-map").showPopover();
+enlarge.addEventListener("click", () => openCard("telefono"));
+onCard("telefono", "phone-map", () => {
+  if (!last) return;
   if (!large) {
     large = createMap($("phone-map-large"), 16);
     zoomButtons(large.map);
@@ -107,4 +109,3 @@ enlarge.addEventListener("click", () => {
   follow(true);
 });
 $("phone-map-follow").addEventListener("click", () => follow(true));
-$("phone-map-close").addEventListener("click", () => $("phone-map").hidePopover());

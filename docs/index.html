@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jarvis, l'assistente vocale in italiano per il tuo computer</title>
-<meta name="description" content="Parla con il tuo computer in italiano: agenda, posta, promemoria, musica. Gratuito, per Windows e Mac.">
+<meta name="description" content="Parla con il tuo computer in italiano, anche dal telefono: agenda, posta, mappe, promemoria, musica. Gratuito, per Windows e Mac.">
 <meta property="og:title" content="Jarvis, l'assistente vocale in italiano">
-<meta property="og:description" content="Agenda, posta, promemoria e musica, a voce. Gratuito, per Windows e Mac.">
+<meta property="og:description" content="Agenda, posta, mappe, promemoria e musica, a voce, anche dal telefono. Gratuito, per Windows e Mac.">
 <meta property="og:image" content="https://francescobettin.github.io/jarvis-assistant/icon-512.png">
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
@@ -19,14 +19,14 @@
   <div class="intro">
     <h1>Di' «Svegliati Jarvis»</h1>
     <p class="lead">Un assistente vocale in italiano che vive nel tuo computer. Tiene l'agenda, legge la posta,
-      ricorda le cose al posto tuo. È gratuito.</p>
+      ti mostra la strada, e ti segue sul telefono. È gratuito.</p>
     <div class="downloads">
       <a class="download" id="windows" href="https://github.com/FrancescoBettin/jarvis-assistant/releases/latest/download/Installa-Jarvis.exe">
         Scarica per Windows <small>Windows 10 o 11, Intel o AMD</small></a>
       <a class="download" id="mac" href="https://github.com/FrancescoBettin/jarvis-assistant/releases/latest/download/Installa-Jarvis.dmg">
         Scarica per Mac <small>macOS 14 o successivo, chip Apple</small></a>
     </div>
-    <p id="phone" hidden>Jarvis si installa su un computer: apri questa pagina da lì.</p>
+    <p id="phone" hidden>Jarvis si installa su un computer: apri questa pagina da lì. Il telefono lo colleghi dopo, in due passi.</p>
   </div>
   <div class="stage">
     <div id="core"><img src="icon.svg" alt="" hidden></div>
@@ -37,11 +37,19 @@
     <button type="button" data-answer="Una sola: la banca chiede di confermare un appuntamento entro venerdì.">Ci sono email importanti?</button>
     <button type="button" data-answer="Va bene, te lo ricordo tra dieci minuti.">Ricordami il forno tra dieci minuti</button>
     <button type="button" data-answer="Segno il dentista martedì alle 15, confermi?">Segna dentista martedì alle 15</button>
+    <button type="button" data-answer="Un'ora e cinque in auto, senza contare il traffico. Ecco la strada.">Come arrivo a Verona?</button>
     <button type="button" data-answer="Fatto.">Metti in pausa la musica</button>
   </div>
 </header>
 
 <main>
+  <section class="windows">
+    <h2>Chiedi, e te lo mette davanti</h2>
+    <p>Posta, agenda, mappe, percorsi, video di YouTube e ricerche nei siti si aprono in finestre che sposti, allarghi e
+      sovrapponi. «Apri la posta», «Chiudi la mappa», «Chiudi tutto»: anche quelle le comandi a voce.</p>
+    <img src="pannello.png" width="1536" height="864" loading="lazy" alt="Il pannello di Jarvis con due finestre aperte: un'email con il suo riassunto e un percorso sulla mappa">
+  </section>
+
   <section>
     <h2>Dal download alla prima parola</h2>
     <ol class="steps">
@@ -72,8 +80,18 @@
       </li>
       <li>
         <div>
+          <h3>Portalo sul telefono</h3>
+          <p>Il programma ti dà due codici da inquadrare: uno per installare Tailscale, la rete privata tra i tuoi
+            dispositivi, l'altro per aprire Jarvis. Se hai collegato Telegram, i link ti arrivano anche lì.</p>
+          <p>Poi «Aggiungi a schermata Home», e lo usi come un'app: tocchi la sfera e parli, anche fuori casa. Il
+            computer deve restare acceso.</p>
+        </div>
+        <img src="telefono.png" width="860" height="700" loading="lazy" alt="La pagina con i due codici da inquadrare con il telefono">
+      </li>
+      <li>
+        <div>
           <h3>Accendilo e chiamalo</h3>
-          <p>Trovi l'icona sulla scrivania. Quando il reattore è acceso, di' «Svegliati Jarvis» e chiedi.</p>
+          <p>Trovi l'icona sulla scrivania. Quando la sfera è accesa, di' «Svegliati Jarvis» e chiedi.</p>
         </div>
       </li>
     </ol>
@@ -85,6 +103,8 @@
       <div><dt>La tua voce</dt><dd>La ascolta e la trascrive il tuo computer. Le frasi non rivolte a Jarvis non vengono salvate né inviate.</dd></div>
       <div><dt>Le domande</dt><dd>Vanno a Groq o a Gemini, che rispondono. Se chiedi di agenda o posta, ricevono anche quelle.</dd></div>
       <div><dt>Gemini gratuito</dt><dd>Google usa quello che riceve per migliorare i suoi prodotti. Se non ti va, salta quella pagina.</dd></div>
+      <div><dt>Il telefono</dt><dd>Parla con il tuo computer attraverso Tailscale, e la pagina si apre solo con il tuo account.</dd></div>
+      <div><dt>Mappe e percorsi</dt><dd>Usano OpenStreetMap e FOSSGIS: i loro server ricevono la zona che guardi, la partenza e l'arrivo.</dd></div>
       <div><dt>Chiavi e ricordi</dt><dd>Stanno in file sul tuo computer. La posta è in sola lettura.</dd></div>
     </dl>
   </section>

@@ -139,6 +139,24 @@ def _moment(written: dict[str, str]) -> datetime | date:
     return date.fromisoformat(written["date"])
 
 
+def event_start(start: str) -> datetime | date:
+    """L'inizio di un impegno nuovo: data e ora locali, o solo la data se dura tutto il giorno."""
+    try:
+        when = date.fromisoformat(start) if len(start) == 10 else datetime.fromisoformat(start)
+    except ValueError as e:
+        raise ToolError("L'inizio va scritto come 2026-12-31T18:00") from e
+    now = datetime.now()
+    if isinstance(when, datetime):
+        if when.tzinfo:
+            when = when.astimezone().replace(tzinfo=None)
+        past = when < now
+    else:
+        past = when < now.date()
+    if past:
+        raise ToolError(f"{start} è già passato: adesso sono le {now:%H:%M del %d/%m/%Y}")
+    return when
+
+
 def _spoken(when: datetime | date) -> str:
     day = f"{WEEKDAYS[when.weekday()]} {when.day} {MONTHS[when.month - 1]}"
     return f"{day} alle {when.hour}:{when:%M}" if isinstance(when, datetime) else day
@@ -178,19 +196,7 @@ def calendar_tools(
         ("ricordami di...") c'è set_reminder.
         """
         check()
-        try:
-            when = date.fromisoformat(start) if len(start) == 10 else datetime.fromisoformat(start)
-        except ValueError as e:
-            raise ToolError("L'inizio va scritto come 2026-12-31T18:00") from e
-        now = datetime.now()
-        if isinstance(when, datetime):
-            if when.tzinfo:
-                when = when.astimezone().replace(tzinfo=None)
-            past = when < now
-        else:
-            past = when < now.date()
-        if past:
-            raise ToolError(f"{start} è già passato: adesso sono le {now:%H:%M del %d/%m/%Y}")
+        when = event_start(start)
 
         async def add() -> str:
             await calendar.add(title, when, minutes, place)

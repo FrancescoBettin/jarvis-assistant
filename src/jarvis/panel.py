@@ -32,6 +32,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from jarvis.brain import Brain
 from jarvis.config import DATA_DIR, ConfigError, Settings
 from jarvis.places import user_location, windows_position
+from jarvis.toolkit import ToolError
 from jarvis.tools import fetch_weather, read_system_status
 
 log = logging.getLogger(__name__)
@@ -146,6 +147,8 @@ class Panel:
         routes = [
             Route("/events", self.events),
             Route("/month", self._month),
+            Route("/mail", self._mail),
+            Route("/agenda", self._agenda),
             Route("/action", self._action, methods=["POST"]),
             Mount("/", StaticFiles(directory=WEB_DIR, html=True)),
         ]
@@ -332,6 +335,29 @@ class Panel:
             return PlainTextResponse(self.not_ready, 409)
         return JSONResponse(await self.services.month(first))
 
+    async def _mail(self, request: Request) -> Response:
+        """Le ultime email o quelle che contengono cerca; con uid una sola, o il suo riassunto."""
+        services, query = self.services, request.query_params
+        if services is None:
+            return PlainTextResponse(self.not_ready, 409)
+        if (uid := query.get("uid")) is None:
+            return await self._answer(lambda: services.mail_list(query.get("cerca", "")[:200]))
+        if not uid.isdecimal():
+            return PlainTextResponse("Email non valida", 400)
+        read = services.mail_summary if "riassunto" in query else services.mail_message
+        return await self._answer(lambda: read(int(uid)))
+
+    async def _agenda(self, request: Request) -> Response:
+        return await self._answer(lambda: self.services.agenda_ahead())
+
+    async def _answer(self, read: Callable[[], Awaitable[Any]]) -> Response:
+        if self.services is None:
+            return PlainTextResponse(self.not_ready, 409)
+        try:
+            return JSONResponse(await read())
+        except ToolError as e:
+            return PlainTextResponse(str(e), 409)
+
     async def _action(self, request: Request) -> Response:
         try:
             action = await request.json()
@@ -343,6 +369,9 @@ class Panel:
                 self._orders.put_nowait(order)
             case {"action": "google"} if self.services:  # il consenso si dà nel browser di qui
                 self.services.reconnect_google()
+            case {"action": "windows", "do": "open", "card": str(card)} if self.services:
+                if not self.services.windows.open_card(card):
+                    return PlainTextResponse("Qui non c'è ancora niente da mostrare", 409)
             case {"action": "windows", "do": str(what), "id": int(window)} if self.services:
                 n = action.get("n")
                 if not await self.services.windows.act(what, window, n if type(n) is int else None):
@@ -350,8 +379,30 @@ class Panel:
             case {"action": "window"}:
                 if not self._windows:
                     await asyncio.to_thread(_open_window, self._url)
+            case {"action": "message", "uid": int(uid)} if self.services:
+                return await self._do(self.services.show_message(uid))
+            case {"action": "route", "to": str(place)} if self.services and place.strip():
+                return await self._do(self.services.routes.show_to(place[:300]))
+            case {
+                "action": "add_event",
+                "title": str(title),
+                "start": str(start),
+                "minutes": int(minutes),
+                "place": str(place),
+            } if self.services and 5 <= minutes <= 24 * 60:
+                work = self.services.add_event(title[:200], start, minutes, place[:200])
+                return await self._do(work)
+            case {"action": "delete_event", "id": str(identifier)} if self.services and identifier:
+                return await self._do(self.services.delete_event(identifier))
             case _:
                 return await self.perform(action)
+        return Response(status_code=204)
+
+    async def _do(self, work: Awaitable[None]) -> Response:
+        try:
+            await work
+        except ToolError as e:
+            return PlainTextResponse(str(e), 409)
         return Response(status_code=204)
 
     async def perform(self, action: Any, from_phone: bool = False) -> Response:

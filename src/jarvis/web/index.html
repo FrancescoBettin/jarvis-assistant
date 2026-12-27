@@ -19,36 +19,71 @@
 </nav>
 <div id="peek" class="hud" role="status" hidden></div>
 
-<section id="calendar" class="hud" aria-labelledby="calendar-title" popover>
+<section id="calendar" class="hud window large" aria-labelledby="calendar-title" hidden>
   <header>
     <button type="button" id="calendar-before" aria-label="Mese precedente">‹</button>
     <h2 id="calendar-title"></h2>
     <button type="button" id="calendar-after" aria-label="Mese successivo">›</button>
-    <button type="button" id="calendar-close" aria-label="Chiudi">✕</button>
+    <button type="button" class="go">Vai a Google Calendar</button>
+    <button type="button" class="close">✕</button>
   </header>
   <div id="calendar-days"></div>
   <div id="calendar-day" aria-live="polite"></div>
 </section>
 
-<section id="route-map" class="hud map-card" aria-labelledby="route-title" popover>
+<section id="route-map" class="hud window large" aria-labelledby="route-title" hidden>
   <header>
     <h2 id="route-title"></h2>
     <span id="route-summary" class="map-note"></span>
     <button type="button" id="route-whole">Tutto il percorso</button>
-    <button type="button" id="route-close" aria-label="Chiudi">✕</button>
+    <button type="button" class="go">Vai a Google Maps</button>
+    <button type="button" class="close">✕</button>
   </header>
   <div id="route-large" class="map"></div>
   <ol id="route-steps"></ol>
 </section>
 
-<section id="phone-map" class="hud map-card" aria-labelledby="phone-map-title" popover>
+<section id="phone-map" class="hud window large" aria-labelledby="phone-map-title" hidden>
   <header>
     <h2 id="phone-map-title">Telefono</h2>
     <span id="phone-map-seen" class="map-note"></span>
     <button type="button" id="phone-map-follow" hidden>Segui</button>
-    <button type="button" id="phone-map-close" aria-label="Chiudi">✕</button>
+    <button type="button" class="go">Vai a Google Maps</button>
+    <button type="button" class="close">✕</button>
   </header>
   <div id="phone-map-large" class="map"></div>
+</section>
+
+<section id="mail-card" class="hud window large split" aria-labelledby="mail-title" hidden>
+  <header>
+    <h2 id="mail-title">Posta</h2>
+    <form id="mail-find" role="search">
+      <input id="mail-search" type="search" aria-label="Cerca nella posta" placeholder="Cerca e premi Invio" maxlength="200" autocomplete="off">
+    </form>
+    <button type="button" id="mail-important" aria-pressed="false">Solo importanti</button>
+    <button type="button" class="go">Vai a Gmail</button>
+    <button type="button" class="close">✕</button>
+  </header>
+  <div class="list">
+    <p id="mail-note" role="status"></p>
+    <div id="mail-list"></div>
+  </div>
+  <div id="mail-reader" class="reader"><p>Scegli un'email per leggerla. Resta da leggere anche in Gmail.</p></div>
+</section>
+
+<section id="agenda-card" class="hud window large split" aria-labelledby="agenda-title" hidden>
+  <header>
+    <h2 id="agenda-title">Agenda</h2>
+    <input id="agenda-search" type="search" aria-label="Filtra gli impegni" placeholder="Filtra" autocomplete="off">
+    <button type="button" id="agenda-new" hidden>Segna un impegno</button>
+    <button type="button" class="go">Vai a Google Calendar</button>
+    <button type="button" class="close">✕</button>
+  </header>
+  <div class="list">
+    <p id="agenda-note" role="status"></p>
+    <div id="agenda-list"></div>
+  </div>
+  <div id="agenda-reader" class="reader"><p>Scegli un impegno per vederne i dettagli.</p></div>
 </section>
 
 <aside class="widgets" aria-label="Informazioni">

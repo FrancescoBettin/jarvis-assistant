@@ -56,21 +56,26 @@ let problem = () => {}; // come mostrare un problema: lo decide la pagina
 
 let sending = Promise.resolve(); // in fila: premere e lasciare devono arrivare in quest'ordine
 
+/** Manda un'azione subito, senza fila: per quelle lente. Restituisce il problema, vuoto se è riuscita. */
+export async function post(action, values = {}) {
+  try {
+    const response = await fetch("/action", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, ...values }),
+    });
+    return response.ok ? "" : await response.text();
+  } catch {
+    return "Jarvis non risponde";
+  }
+}
+
 /** Restituisce se Jarvis ha accettato. */
 export function act(action, values = {}) {
   sending = sending.then(async () => {
-    try {
-      const response = await fetch("/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, ...values }),
-      });
-      if (!response.ok) problem(await response.text());
-      return response.ok;
-    } catch {
-      problem("Jarvis non risponde");
-      return false;
-    }
+    const wrong = await post(action, values);
+    if (wrong) problem(wrong);
+    return !wrong;
   });
   return sending;
 }
@@ -279,8 +284,17 @@ export const WIDGETS = {
     details.append(element("summary", "", "Analisi completa"), element("p", "", analisi));
     return [...parts, element("p", "note", sintesi), details];
   },
-  mail({ messaggi }) {
-    if (!messaggi.length) return [element("h2", "", "Posta"), element("p", "", "Nessuna email importante")];
+  mail({ messaggi, ultime = [] }) {
+    if (!messaggi.length)
+      return [
+        element("h2", "", "Posta"),
+        element("p", "", ultime.length ? "Niente di importante. Le ultime arrivate:" : "Nessuna email importante"),
+        ...ultime.map(({ da, oggetto }) => {
+          const message = element("p", "message");
+          message.append(element("b", "", oggetto), ` ${da.replace(/\s*<.*>$/, "").replaceAll('"', "")}`);
+          return message;
+        }),
+      ];
     return [
       element("h2", "", "Email importanti"),
       ...messaggi.map(({ da, riassunto }) => {

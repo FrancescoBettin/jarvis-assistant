@@ -93,6 +93,14 @@ class PhonePosition:
             "fino_a": fix.until,
         }
 
+    @property
+    def link(self) -> str | None:
+        """Il punto su Google Maps, senza chiavi: developers.google.com/maps/documentation/urls."""
+        if (fix := self.last) is None:
+            return None
+        point = f"{fix.latitude}%2C{fix.longitude}"
+        return f"https://www.google.com/maps/search/?api=1&query={point}"
+
     def tool(self) -> Tool:
         @tool
         async def find_phone(
@@ -108,12 +116,8 @@ class PhonePosition:
             fix = self.last
             if fix is None:
                 raise ToolError(f"Il telefono non condivide la posizione. {HOW_TO_SHARE}")
-            # Un link così non richiede chiavi: developers.google.com/maps/documentation/urls
-            link = (
-                f"https://www.google.com/maps/search/?api=1&query={fix.latitude}%2C{fix.longitude}"
-            )
             if open_map:
-                webbrowser.open(link)
+                webbrowser.open(self.link)
             now, seen = self._clock(), datetime.fromtimestamp(fix.when)
             found = {
                 "indirizzo": await street_address(fix.latitude, fix.longitude)
@@ -122,7 +126,7 @@ class PhonePosition:
                 "visto_il": f"{seen:%Y-%m-%d %H:%M}",
                 "minuti_fa": max(0, round((now - seen).total_seconds() / 60)),
                 "condivisione": "attiva" if now.timestamp() < fix.until else "finita",
-                "mappa": link,
+                "mappa": self.link,
             }
             if found["condivisione"] == "finita":
                 found["per_riattivarla"] = HOW_TO_SHARE

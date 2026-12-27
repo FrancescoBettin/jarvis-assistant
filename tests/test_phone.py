@@ -3,6 +3,7 @@
 import asyncio
 import json
 import subprocess
+import sys
 from types import SimpleNamespace
 
 import httpx2
@@ -14,7 +15,7 @@ from jarvis.audio_format import decode_audio, encode_voice
 from jarvis.brain import TextDelta, TurnDone
 from jarvis.config import ConfigError
 from jarvis.panel import WEB_DIR, Panel
-from jarvis.phone import Phone, PhoneSpeaker, read_account
+from jarvis.phone import Phone, PhoneSpeaker, connect_phone, phone_address, read_account
 from jarvis.places import UserLocation
 from jarvis.speech import VOICE_RATE
 from jarvis.voice import VoiceSession
@@ -231,3 +232,43 @@ def test_account_comes_from_tailscale(monkeypatch):
         answer(broken)
         with pytest.raises(ConfigError):
             read_account()
+
+
+def test_phone_address_comes_from_what_is_published(monkeypatch):
+    def answer(web):
+        done = SimpleNamespace(stdout=json.dumps({"Web": web}))
+        monkeypatch.setattr(subprocess, "run", lambda *_, **__: done)
+
+    monkeypatch.setattr(phone_module, "tailscale_installed", lambda: True)
+    answer({f"{HOST}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8771"}}}})
+    assert phone_address() == f"https://{HOST}"
+    for other in (
+        None,
+        {f"{HOST}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:3000"}}}},
+        {f"{HOST}:8443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8771"}}}},
+        {f"{HOST}:443": {}},
+    ):
+        answer(other)
+        assert phone_address() == ""
+    monkeypatch.setattr(phone_module, "tailscale_installed", lambda: False)
+    assert phone_address() == ""
+
+
+def test_connecting_opens_the_consent_page(monkeypatch):
+    opened = []
+    script = "print('Serve is not enabled.\\n  https://login.tailscale.com/f/serve?node=x\\n')"
+    popen = subprocess.Popen
+    fake = lambda _, **options: popen([sys.executable, "-c", script], **options)  # noqa: E731
+    monkeypatch.setattr(subprocess, "Popen", fake)
+    monkeypatch.setattr(phone_module, "tailscale_installed", lambda: True)
+    monkeypatch.setattr(phone_module, "read_account", lambda: ("io@example.com", HOST))
+    monkeypatch.setattr(phone_module.webbrowser, "open", opened.append)
+    monkeypatch.setattr(phone_module, "phone_address", lambda: f"https://{HOST}")
+    assert connect_phone() == f"https://{HOST}"
+    assert opened == ["https://login.tailscale.com/f/serve?node=x"]
+    monkeypatch.setattr(phone_module, "phone_address", lambda: "")  # consenso non dato
+    with pytest.raises(ConfigError, match="HTTPS"):
+        connect_phone()
+    monkeypatch.setattr(phone_module, "tailscale_installed", lambda: False)
+    with pytest.raises(ConfigError, match="installa"):
+        connect_phone()

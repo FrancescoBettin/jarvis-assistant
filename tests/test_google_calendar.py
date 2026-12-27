@@ -297,3 +297,28 @@ async def test_reconnecting_turns_the_light_green(google, monkeypatch, tmp_path)
     running.cancel()
     with suppress(asyncio.CancelledError):
         await running
+
+
+async def test_details_for_the_window(google, monkeypatch):
+    item = {
+        "id": "uno",
+        "recurringEventId": "serie",
+        "summary": "Corso",
+        "description": "Portare <b>il quaderno</b><br>Aula&nbsp;3",
+        "start": {"dateTime": "2026-12-28T09:00:00+01:00"},
+        "end": {"dateTime": "2026-12-28T10:30:00+01:00"},
+    }
+    calendar, _ = google()
+
+    async def events(identifier, first, days):
+        return [item]
+
+    monkeypatch.setattr(calendar, "events", events)
+    mine = Agenda([ICAL], calendar)
+    [event] = await mine.events(DAY, 1, details=True)
+    end = datetime.fromisoformat(item["end"]["dateTime"]).astimezone()
+    assert (event["id"], event["ripete"], event["fine"]) == ("uno", True, f"{end:%H:%M}")
+    assert event["note"].splitlines()[0] == "Portare il quaderno"
+    assert "id" not in (await mine.events(DAY, 1))[0]  # al modello non serve
+    calendar.target = "altro@example.com"  # su questo non si scrive
+    assert "id" not in (await mine.events(DAY, 1, details=True))[0]

@@ -1,6 +1,8 @@
 // Il calendario: i giorni in alto, che al passaggio del mouse dicono gli impegni, e il mese intero.
 
+import { newEvent } from "./agenda.js";
 import { $, element, isoDay } from "./common.js";
+import { onCard, openCard } from "./windows.js";
 
 const WEEKDAYS = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
 const SHOWN = 3; // impegni per casella: gli altri si vedono scegliendo il giorno
@@ -8,7 +10,6 @@ const SHOWN = 3; // impegni per casella: gli altri si vedono scegliendo il giorn
 const months = new Map(); // "2026-12": promessa con le voci di ogni giorno
 let shown = new Date(); // un giorno del mese aperto nel calendario
 let chosen = isoDay(new Date());
-let propose = () => {};
 
 const monthOf = (day) => isoDay(day).slice(0, 7);
 const at = (iso) => new Date(`${iso}T12:00`); // mezzogiorno: al riparo dai cambi d'ora
@@ -248,10 +249,7 @@ async function drawCalendar() {
   $("calendar-days").replaceChildren(...cells);
   const add = element("button", "", "Segna un impegno");
   add.type = "button";
-  add.addEventListener("click", () => {
-    $("calendar").hidePopover();
-    propose(`Segna il ${at(chosen).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" })}: `);
-  });
+  add.addEventListener("click", () => newEvent(chosen));
   $("calendar-day").replaceChildren(...describe(chosen, loaded), ...(chosen >= today ? [add] : []));
 }
 
@@ -261,7 +259,7 @@ export function openCalendar(iso = isoDay(new Date())) {
   chosen = iso;
   shown = at(iso);
   drawCalendar();
-  $("calendar").showPopover();
+  openCard("calendario");
 }
 
 function turn(count) {
@@ -274,15 +272,13 @@ function turn(count) {
 export function refreshCalendar() {
   months.clear();
   markStrip();
-  if ($("calendar").matches(":popover-open")) drawCalendar();
+  if (!$("calendar").hidden) drawCalendar();
 }
 
-/** write mette una richiesta da completare nella casella in cui si scrive a Jarvis. */
-export function setUpCalendar(write) {
-  propose = write;
+export function setUpCalendar() {
   setUpStrip();
   $("calendar-before").addEventListener("click", () => turn(-1));
   $("calendar-after").addEventListener("click", () => turn(1));
-  $("calendar-close").addEventListener("click", () => $("calendar").hidePopover());
+  onCard("calendario", "calendar", drawCalendar);
   $("today").addEventListener("click", () => openCalendar());
 }

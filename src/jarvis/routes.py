@@ -6,6 +6,7 @@ traffico. Chiede un uso moderato: https://github.com/valhalla/valhalla#demo-serv
 
 import json
 import logging
+import re
 import sys
 import time
 from collections.abc import Callable
@@ -101,10 +102,33 @@ class Routes:
         self._phone = phone
         self._telegram = telegram if telegram and telegram.paired else None
         self.changed: Callable[[dict[str, Any]], None] = lambda route: None
+        self.link: str | None = None  # quello mostrato nel pannello, su Google Maps
 
     def clear(self) -> None:
         """Toglie il percorso dal pannello."""
+        self.link = None
         self.changed({})
+
+    def _show(self, route: dict[str, Any], start: Place, end: Place, mode: Mode) -> None:
+        self.link = maps_link(start, end, mode)
+        self.changed(route)
+
+    async def show_to(self, destination: str) -> None:
+        """Mostra nel pannello la strada da qui a un luogo, per esempio quello di un impegno."""
+        start = await self._here(on_phone=False)
+        if start is None:
+            raise ToolError("Non so da dove parti")
+        # Prima dell'indirizzo ci può essere il nome del posto, che Nominatim può non conoscere
+        parts = [part.strip() for part in re.split(r"[,\n]", destination) if part.strip()]
+        for skipped in range(max(1, min(3, len(parts)))):
+            try:
+                end = await find_address(", ".join(parts[skipped:]), near=start)
+                break
+            except ToolError as e:
+                problem = e
+        else:
+            raise problem
+        self._show(await find_route(start, end, "auto"), start, end, "auto")
 
     def _phone_place(self) -> Place | None:
         fix = self._phone.last if self._phone else None
@@ -112,9 +136,9 @@ class Routes:
             return None
         return Place(HERE, fix.latitude, fix.longitude)
 
-    async def _here(self) -> Place | None:
+    async def _here(self, on_phone: bool) -> Place | None:
         """Dove si trova chi chiede; None se è fuori e non si sa dove."""
-        if self._guard.from_phone:
+        if on_phone:
             return self._phone_place()
         if sys.platform == "win32":  # quella di user_location è arrotondata a un chilometro
             try:
@@ -154,9 +178,9 @@ class Routes:
             ricordi: se non lo sai chiedilo, e proponi di ricordarlo. Di' durata e distanza, che
             non tengono conto del traffico, e se il luogo trovato non sembra quello chiesto dillo.
             """
-            origin = await find_address(start) if start.strip() else await self._here()
-            end = await find_address(destination, near=origin)
             on_phone = self._guard.from_phone
+            origin = await find_address(start) if start.strip() else await self._here(on_phone)
+            end = await find_address(destination, near=origin)
             if origin is None and not on_phone:
                 raise ToolError("Non so da dove parte: chiedigli l'indirizzo")
             route = {"a": end.name}
@@ -175,7 +199,7 @@ class Routes:
                 await self._send(route, maps_link(origin if start.strip() else None, end, mode))
                 answer["link"] = "inviato su Telegram"
             if not on_phone:
-                self.changed(route)
+                self._show(route, origin, end, mode)
                 answer["scheda"] = "aperta sul PC, con la mappa e le indicazioni"
             return json.dumps(answer, ensure_ascii=False)
 

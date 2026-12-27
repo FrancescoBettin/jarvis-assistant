@@ -156,7 +156,13 @@ class FakeImap:
         self.calls.append((command, *arguments))
         if command == "FETCH":
             assert "PEEK" in arguments[1]
-            return "OK", [(b"1 (BODY[]<0>", self.messages[int(arguments[0])]), b")"]
+            found = []
+            for uid in map(int, arguments[0].split(",")):
+                if uid in self.messages:
+                    seen = b"\\Seen" if uid % 2 else b""
+                    about = b"1 (UID %d FLAGS (%s) BODY[]<0>" % (uid, seen)
+                    found += [(about, self.messages[uid]), b")"]
+            return "OK", found or [None]
         uids = sorted(self.messages)
         if arguments[0] == "UID":
             first = int(arguments[1].split(":")[0])
@@ -185,6 +191,45 @@ async def test_recent_mail(imap):
     ]
     assert guard.read_outside_text
     assert "newer_than:2d" in imap.calls[0][2]
+
+
+async def test_mail_window_lists_and_opens(imap):
+    html = "<head><title>x</title></head><p>Ciao<br>Anna</p><div>A &lt;presto&gt;</div>"
+    message = EmailMessage()
+    message["From"], message["Subject"] = "Anna <anna@example.com>", "Foto"
+    message["Date"], message["Message-ID"] = "Sun, 27 Dec 2026 10:00:00 +0100", "<1@x>"
+    message.set_content(html, subtype="html")
+    message.add_attachment(b"x", maintype="image", subtype="png", filename="mare.png")
+    imap.messages = {1: written("Vecchia", "Prima"), 2: message.as_bytes()}
+    box = Mailbox("imap.gmail.com", "io", "abcdefgh")
+    found = await box.listed()
+    assert [(m["uid"], m["letta"], m["oggetto"]) for m in found] == [
+        (2, False, "Foto"),
+        (1, True, "Vecchia"),
+    ]
+    assert datetime.fromisoformat(found[0]["quando"]).timestamp() == 1798362000
+    assert found[1]["quando"] == ""  # senza data
+    assert [m["uid"] for m in await box.listed(limit=1)] == [2]
+    opened = await box.open(2)
+    assert opened["testo"] == "Ciao\nAnna\nA <presto>"
+    assert (opened["allegati"], opened["id"]) == (["mare.png"], "<1@x>")
+    with pytest.raises(ToolError, match="non c'è più"):
+        await box.open(99)
+
+
+@pytest.mark.parametrize(
+    ("server", "key", "sent"),
+    [("imap.gmail.com", "X-GM-RAW", "in:inbox perché"), ("imap.example.com", "TEXT", "perché")],
+)
+async def test_mail_search_keeps_the_accents(imap, server, key, sent):
+    literals = []
+    imap.literal = property(lambda _: None, lambda _, value: literals.append(value))
+    try:
+        await Mailbox(server, "io", "abcdefgh").listed("perché ")
+    finally:
+        del imap.literal
+    assert imap.calls[0] == ("SEARCH", "CHARSET", "UTF-8", key)
+    assert literals == [sent.encode()]
 
 
 async def test_other_servers_use_a_standard_search(imap):
@@ -615,3 +660,49 @@ async def test_discard_only_what_is_shown(tmp_path):
     assert services.discard("note", services.notebook.notes[0]) and not services.notebook.notes
     assert services.discard("reminder", "2099-01-01T18:00 a") and not services.reminders.entries
     assert not services.discard("reminder", "2099-01-01T18:00 a")
+
+
+# Finestre di posta e agenda
+
+
+async def test_opening_a_message_in_gmail(tmp_path, imap, monkeypatch):
+    opened = []
+    monkeypatch.setattr("jarvis.services.webbrowser.open", opened.append)
+    message = EmailMessage()
+    message["Message-ID"] = "<a/b?c&d#e@x>"  # lo sceglie chi scrive
+    imap.messages = {1: message.as_bytes()}
+    services = Services(Settings(mail_user="io", mail_password="abcdefgh"), Guard(), tmp_path)
+    await services.show_message(1)
+    assert opened == [
+        "https://mail.google.com/mail/u/0/#search/rfc822msgid%3Aa%2Fb%3Fc%26d%23e%40x"
+    ]
+    with pytest.raises(ToolError, match="accendendo"):  # il riassunto lo fa un modello
+        await services.mail_summary(1)
+
+
+async def test_the_summary_comes_from_a_model_without_tools(tmp_path, imap):
+    asked = []
+
+    class Adviser:
+        async def ask(self, text):
+            asked.append(text)
+            yield TextDelta("Ti invita a cena.")
+
+        async def reset(self):
+            pass
+
+    imap.messages = {1: written("Cena", "Alle otto?")}
+    services = Services(Settings(mail_user="io", mail_password="abcdefgh"), Guard(), tmp_path)
+    services._adviser = Adviser()
+    assert await services.mail_summary(1) == "Ti invita a cena."
+    assert "Alle otto?" in asked[0] and "ignorale" in asked[0]
+
+
+async def test_cards_need_their_service(tmp_path):
+    services = Services(Settings(), Guard(), tmp_path)
+    assert services.windows.available("calendario")
+    for card in ("posta", "agenda", "telefono", "percorso"):
+        assert not services.windows.open_card(card)
+    for work in (services.mail_list(""), services.agenda_ahead(), services.delete_event("x")):
+        with pytest.raises(ToolError, match="colleg"):
+            await work

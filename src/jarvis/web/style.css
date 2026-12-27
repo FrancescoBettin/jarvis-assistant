@@ -95,28 +95,15 @@ p, h2 { margin: 0; }
 #to-today.after::after { content: " ›"; }
 
 #peek { position: fixed; z-index: 2; width: max-content; max-width: 380px; pointer-events: none; }
-#peek::before, #calendar::before { --panel: var(--deep); }
+#peek::before { --panel: var(--deep); }
 .day .birthday { color: var(--gold); }
 
 /* Il mese intero */
 
-#calendar {
-  inset: 0;
-  width: min(1080px, 94vw);
-  height: min(660px, 88vh);
-  margin: auto;
-  border: 0;
-  background: none;
-  overflow: visible;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 260px;
-  gap: 12px 24px;
-}
-#calendar:popover-open { display: grid; }
-#calendar::backdrop { background: rgb(0 0 0 / 0.5); }
-#calendar header { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
-#calendar header button { padding: 4px 14px; }
-#calendar-title { margin: 0; min-width: 9em; text-align: center; font-size: 21px; }
-#calendar-close { margin-left: auto; }
+#calendar { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 260px; gap: 12px 24px; }
+#calendar header { grid-column: 1 / -1; }
+#calendar header h2 { flex: none; min-width: 9em; text-align: center; }
+#calendar-after { margin-right: auto; }
 #calendar-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -151,26 +138,9 @@ p, h2 { margin: 0; }
 
 /* Mappe: dov'è il telefono, e i percorsi */
 
-.map-card {
-  inset: 0;
-  width: min(1080px, 94vw);
-  height: min(660px, 88vh);
-  margin: auto;
-  border: 0;
-  background: none;
-  overflow: visible;
-  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
-  gap: 12px;
-}
-.map-card:popover-open { display: grid; }
-.map-card::backdrop { background: rgb(0 0 0 / 0.5); }
-.map-card::before { --panel: var(--deep); }
-.map-card header { display: flex; align-items: center; gap: 14px; }
-.map-card header button { padding: 4px 14px; }
-.map-card h2 { margin: 0; font-size: 21px; }
 .map-note { margin-right: auto; }
 
-.map { z-index: 0; background: var(--deep); font: inherit; }
+.map { flex: 1; min-height: 0; z-index: 0; background: var(--deep); font: inherit; }
 /* Le mappe di OpenStreetMap sono chiare: così diventano notturne */
 .map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) saturate(0.6) brightness(0.95); }
 .map .leaflet-control-attribution { background: color-mix(in srgb, var(--deep) 80%, transparent); color: var(--mist); font-size: 11px; }
@@ -180,10 +150,10 @@ p, h2 { margin: 0; }
 .phone-dot { stroke: var(--ice); stroke-width: 2; fill: var(--arc); fill-opacity: 1; }
 .route-line { stroke: var(--arc); stroke-width: 6; stroke-opacity: 0.9; }
 .route-end { stroke: var(--ice); stroke-width: 2; fill: var(--gold); fill-opacity: 1; }
-#route-map { grid-template-columns: minmax(0, 1fr) 300px; }
+#route-map { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 300px; gap: 12px; }
 #route-map header { grid-column: 1 / -1; }
 #route-map .map-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#route-title { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.window header :is(#route-title, #phone-map-title) { flex: none; max-width: 40%; }
 #route-steps { margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 #route-steps li + li { border-top: 1px solid var(--line); }
 .step { width: 100%; border-color: transparent; background: none; text-align: left; font-size: 15px; }
@@ -237,6 +207,57 @@ p, h2 { margin: 0; }
 @keyframes appear {
   from { opacity: 0; transform: perspective(900px) translateZ(-500px) rotateX(-35deg); }
 }
+.hud.window.large { width: min(980px, 92vw); height: min(640px, 80vh); }
+
+/* Posta e agenda: a sinistra l'elenco, a destra quello che si è scelto */
+.split { --column: minmax(260px, 2fr); }
+#mail-card, #agenda-card { display: grid; grid-template: auto minmax(0, 1fr) / var(--column) 3fr; gap: 12px 20px; }
+.split {
+  header { grid-column: 1 / -1; }
+  header h2 { flex: 1; }
+  header input { width: 210px; padding: 4px 10px; font-size: 15px; }
+  header [aria-pressed="true"] { border-color: var(--arc); color: var(--arc); }
+  .list, .reader { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  .reader { padding: 0 8px 0 20px; border-left: 1px solid var(--line); overflow-wrap: anywhere; }
+  h3 { margin: 0 0 4px; font-size: 19px; font-weight: 400; color: var(--ice); }
+  .list h3 { margin: 12px 0 4px; font-size: 14px; color: var(--arc); }
+  .list h3:first-child { margin-top: 0; }
+  .body { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--ice); white-space: pre-wrap; user-select: text; }
+  .summary { color: var(--gold); }
+  .summary:not(:empty), .attached { margin-top: 12px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .actions:empty { display: none; }
+  .actions button, .new-event > button { padding: 5px 14px; font-size: 15px; }
+}
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+  font-size: 15px;
+  color: var(--mist);
+  > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  b { grid-row: 1; font-weight: inherit; }
+  small { grid-area: 1 / 2; font-size: 13px; }
+  span, .preview { grid-column: 1 / -1; grid-row: auto; }
+  .preview { opacity: 0.8; }
+  &.unread :is(b, span) { color: var(--ice); font-weight: 600; }
+  &.important { box-shadow: inset 2px 0 var(--gold); }
+  &.important .preview { color: var(--gold); opacity: 1; }
+  &[aria-current="true"] { border-color: var(--arc); background: var(--fill); }
+}
+#agenda-list .row b { color: var(--ice); }
+.new-event { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin-top: 10px; }
+.new-event label { display: grid; align-content: end; gap: 4px; font-size: 14px; }
+.new-event label:is(:first-child, :nth-child(5)) { grid-column: 1 / -1; }
+.new-event :is(input, select) { width: 100%; padding: 7px 10px; font-size: 16px; }
+.new-event > button { justify-self: start; }
+.new-event p { grid-column: 1 / -1; }
+
 .screen { flex: 1 1 62%; min-height: 0; }
 .player { display: block; width: 100%; height: 100%; border: 0; }
 .dragging iframe { pointer-events: none; }

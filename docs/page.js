@@ -1,12 +1,15 @@
-// Il reattore è quello vero del pannello (reactor.js): qui recita ascolto, pensiero e risposta.
+// Il reattore è quello vero del pannello (reactor.js e tilt.js sono copie di src/jarvis/web): qui recita
+// ascolto, pensiero e risposta.
 
 import { createReactor } from "./reactor.js";
+import { followTilt } from "./tilt.js";
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const phrases = [...document.querySelectorAll(".phrases button")];
 
 const reactor = createReactor($("reactor"), $("core"));
+followTilt(reactor);
 if (!document.createElement("canvas").getContext("webgl2")) $("core").querySelector("img").hidden = false;
 
 function setState(state) {
@@ -44,7 +47,7 @@ async function ask(button) {
 
   setState("thinking");
   voice = 0;
-  await wait(1100);
+  await wait(1500); // il tempo di vederla diventare viola e attorcigliarsi
   if (stopped()) return;
 
   setState("speaking");
@@ -60,7 +63,7 @@ async function ask(button) {
 
 for (const button of phrases) button.addEventListener("click", () => ask(button));
 
-// L'accensione, come all'avvio di Jarvis: una bobina dopo l'altra
+// L'accensione, come all'avvio di Jarvis: i puntini si radunano
 
 setState("starting");
 for (let i = 1; i <= 10; i++) {
