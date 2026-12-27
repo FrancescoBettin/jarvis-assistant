@@ -81,6 +81,7 @@ async def test_page_is_served_with_its_files(client):
         "/app.js",
         "/map.js",
         "/route.js",
+        "/tilt.js",
         "/windows.js",
         "/vendor/leaflet/leaflet.js",
         "/style.css",

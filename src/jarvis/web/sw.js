@@ -3,8 +3,8 @@
 
 const CACHE = "jarvis";
 const PAGE = [
-  "/", "phone.css", "style.css", "phone.js", "common.js", "reactor.js", "icon.svg", "manifest.json",
-  "icon-192.png",
+  "/", "phone.css", "style.css", "phone.js", "common.js", "reactor.js", "tilt.js", "icon.svg",
+  "manifest.json", "icon-192.png",
 ];
 const PATIENCE = 4000;
 

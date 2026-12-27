@@ -54,7 +54,11 @@ header button {
 }
 
 /* Scorre tutta la pagina, non i singoli riquadri */
-.scroll .hud { flex: none; margin: 0; }
+.scroll .hud {
+  flex: none;
+  margin: 0;
+  transform: perspective(700px) rotateX(calc(var(--tilt-y) * -7deg)) rotateY(calc(var(--tilt-x) * 9deg));
+}
 .scroll #weather .rows { display: grid; }
 #turns { overflow: visible; padding: 0; }
 

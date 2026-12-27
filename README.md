@@ -277,6 +277,7 @@ uv run ruff format
 17. Posizione da Windows senza permessi, e del telefono da Telegram (fatto)
 18. Mappa del telefono e percorsi nel pannello, link al navigatore sul telefono (fatto)
 19. Finestre mobili nel pannello, con YouTube e le ricerche nei siti (fatto)
+20. Effetto 3D, che segue il mouse sul PC e l'inclinazione del telefono, e reattore a sfera di energia (fatto)
 
 ## Crediti
 

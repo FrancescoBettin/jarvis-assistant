@@ -10,6 +10,8 @@
   --fine: #43e08f;
   --bad: #ff5d5d;
   --gold: #ffc94d;
+  --tilt-x: 0;         /* da -1 a 1: li muove tilt.js */
+  --tilt-y: 0;
   color-scheme: dark;
 }
 
@@ -207,9 +209,25 @@ p, h2 { margin: 0; }
   gap: 10px;
   outline: none;
   filter: drop-shadow(0 14px 30px rgb(0 0 0 / 0.6));
-  animation: appear 0.35s cubic-bezier(0.2, 0.9, 0.3, 1);
+  animation: appear 0.45s cubic-bezier(0.2, 0.9, 0.3, 1);
+  transform: perspective(1100px) rotateX(var(--lean-y, 0deg)) rotateY(var(--lean-x, 0deg));
+  transition: transform 0.25s ease-out;
   &::before { --panel: color-mix(in srgb, var(--deep) 90%, var(--arc)); }
-  &:not(.front) { opacity: 0.86; }
+  /* Quelle dietro arretrano e guardano verso il centro */
+  &:not(.front) {
+    filter: brightness(0.6);
+    transform: perspective(1100px) translateZ(-90px) rotateY(calc(var(--side, 0) * -14deg));
+  }
+  /* Una seconda lastra, più indietro, dà lo spessore */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--arc) 8%, transparent);
+    transform: translate(calc(7px - var(--tilt-x) * 9px), calc(9px - var(--tilt-y) * 7px));
+  }
   header { display: flex; align-items: center; gap: 12px; cursor: move; touch-action: none; user-select: none; }
   header button { flex: none; padding: 4px 14px; font-size: 15px; }
   h2 { flex: 1; min-width: 0; margin: 0; font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -217,7 +235,7 @@ p, h2 { margin: 0; }
   p:empty, .screen:empty { display: none; }
 }
 @keyframes appear {
-  from { opacity: 0; transform: perspective(900px) translateY(24px) rotateX(-18deg) scale(0.9); }
+  from { opacity: 0; transform: perspective(900px) translateZ(-500px) rotateX(-35deg); }
 }
 .screen { flex: 1 1 62%; min-height: 0; }
 .player { display: block; width: 100%; height: 100%; border: 0; }
@@ -251,7 +269,7 @@ p, h2 { margin: 0; }
 }
 .corner { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; }
 
-@media (prefers-reduced-motion: reduce) { .window { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hud.window { animation: none; transition: none; } }
 
 /* Riquadri: due angoli tagliati, gli altri due accesi */
 
@@ -274,6 +292,9 @@ p, h2 { margin: 0; }
     var(--lit) 0 0 / 36px 2px, var(--lit) 0 0 / 2px 20px,
     var(--lit) 100% 100% / 36px 2px, var(--lit) 100% 100% / 2px 20px,
     var(--slash) 100% 0 / var(--cut) var(--cut), var(--slash) 0 100% / var(--cut) var(--cut),
+    /* Un riflesso, che scivola con l'inclinazione */
+    linear-gradient(115deg, transparent 30%, color-mix(in srgb, var(--arc) 13%, transparent) 50%, transparent 70%)
+      calc(50% + var(--tilt-x) * 60%) 0 / 250% 100%,
     var(--panel);
   border: 1px solid var(--line);
   clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)));
@@ -292,6 +313,14 @@ h2 { margin-bottom: 6px; font-size: 15px; font-weight: 400; color: var(--arc); }
   scrollbar-color: var(--line) transparent;
 }
 .widgets .hud { flex: none; }
+
+/* Le due colonne sono girate verso il centro, come in una cabina di pilotaggio */
+.widgets, .talk {
+  --turn: 9deg;
+  transform: perspective(1100px) rotateX(calc(var(--tilt-y) * -2.5deg)) rotateY(calc(var(--turn) + var(--tilt-x) * 4deg));
+  transform-origin: left center;
+}
+.talk { --turn: -9deg; transform-origin: right center; }
 
 #today { display: block; padding: 0; border: 0; background: none; color: var(--mist); }
 #today:hover { color: var(--arc); }
@@ -532,6 +561,7 @@ footer {
 @media (max-width: 1100px) {
   body { grid-template: auto minmax(180px, 1fr) minmax(0, 1fr) auto / minmax(0, 1fr); padding: 16px; }
   .strip, #weather .rows, #system, #phone, .news { display: none; }
+  .widgets, .talk { transform: none; }
   .widgets { flex-direction: row; }
   .widgets .hud { flex: 1; }
   .clock { font-size: 48px; }

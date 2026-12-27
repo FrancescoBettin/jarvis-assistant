@@ -1,7 +1,9 @@
 import { $, act, connect, named } from "./common.js";
 import { createReactor } from "./reactor.js";
+import { followTilt } from "./tilt.js";
 
 const reactor = createReactor($("reactor"), $("core"));
+followTilt(reactor);
 
 const HOLD = 400; // millisecondi: sotto è un tocco, sopra si sta tenendo premuto
 const MAX_RECORDING = 60_000;

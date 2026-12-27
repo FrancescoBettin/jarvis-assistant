@@ -3,9 +3,11 @@ import { refreshCalendar, setUpCalendar, showMonth } from "./calendar.js";
 import "./map.js";
 import { showRoute } from "./route.js";
 import { createReactor } from "./reactor.js";
+import { followTilt } from "./tilt.js";
 import { showWindows } from "./windows.js";
 
 const reactor = createReactor($("reactor"), $("core"));
+followTilt(reactor);
 
 const KEY = navigator.platform.startsWith("Mac") ? "Option destro" : "Ctrl destro";
 const STATUS = {

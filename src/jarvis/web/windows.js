@@ -27,7 +27,7 @@ function drag(handle, start, move) {
     event.preventDefault();
     handle.setPointerCapture(event.pointerId);
     const from = start();
-    const follow = ({ clientX, clientY }) => move(from, clientX - event.clientX, clientY - event.clientY);
+    const follow = (now) => move(from, now.clientX - event.clientX, now.clientY - event.clientY, now);
     const stop = () => {
       handle.removeEventListener("pointermove", follow);
       document.body.classList.remove("dragging");
@@ -70,11 +70,25 @@ function create({ id, sito, titolo }) {
   node.style.top = `${place}px`;
   document.body.append(node);
 
+  const lean = (x, y) => {
+    node.style.setProperty("--lean-x", `${x}deg`);
+    node.style.setProperty("--lean-y", `${y}deg`);
+  };
+  /** Quando è dietro, guarda verso il centro dello schermo. */
+  const turn = () =>
+    node.style.setProperty("--side", ((node.offsetLeft + node.offsetWidth / 2) / innerWidth) * 2 - 1);
+  turn();
+
   const measure = () => ({ x: node.offsetLeft, y: node.offsetTop, width: node.offsetWidth, height: node.offsetHeight });
-  drag(header, measure, ({ x, y, width }, right, down) => {
+  let still;
+  drag(header, measure, ({ x, y, width }, right, down, { movementX, movementY }) => {
     // Il titolo resta sempre raggiungibile
     node.style.left = `${between(120 - width, x + right, innerWidth - 120)}px`;
     node.style.top = `${between(0, y + down, innerHeight - 50)}px`;
+    turn();
+    lean(between(-14, movementX, 14), between(-10, -movementY, 10)); // si piega con il movimento
+    clearTimeout(still);
+    still = setTimeout(lean, 90, 0, 0);
   });
   drag(corner, measure, ({ x, y, width, height }, right, down) => {
     node.style.width = `${between(MIN_WIDTH, width + right, innerWidth - x)}px`;
