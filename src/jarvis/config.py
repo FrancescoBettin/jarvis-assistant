@@ -12,8 +12,10 @@ NAME = r"[^\W\d_]{3,20}"  # una parola sola: si dice per chiamarlo
 EFFORT_LEVELS = ("low", "medium", "high")
 WIDGETS = {  # come si chiamano nel .env e nella pagina
     "meteo": "weather",
+    "telefono": "phone",
     "computer": "system",
     "servizi": "services",
+    "percorso": "route",
     "agenda": "agenda",
     "compleanni": "birthdays",
     "promemoria": "reminders",

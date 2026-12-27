@@ -147,6 +147,55 @@ p, h2 { margin: 0; }
 #calendar-day .day { grid-template-columns: max-content 1fr; }
 #calendar-day button { margin-top: 16px; }
 
+/* Mappe: dov'è il telefono, e i percorsi */
+
+.map-card {
+  inset: 0;
+  width: min(1080px, 94vw);
+  height: min(660px, 88vh);
+  margin: auto;
+  border: 0;
+  background: none;
+  overflow: visible;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 12px;
+}
+.map-card:popover-open { display: grid; }
+.map-card::backdrop { background: rgb(0 0 0 / 0.5); }
+.map-card::before { --panel: var(--deep); }
+.map-card header { display: flex; align-items: center; gap: 14px; }
+.map-card header button { padding: 4px 14px; }
+.map-card h2 { margin: 0; font-size: 21px; }
+.map-note { margin-right: auto; }
+
+.map { z-index: 0; background: var(--deep); font: inherit; }
+/* Le mappe di OpenStreetMap sono chiare: così diventano notturne */
+.map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) saturate(0.6) brightness(0.95); }
+.map .leaflet-control-attribution { background: color-mix(in srgb, var(--deep) 80%, transparent); color: var(--mist); font-size: 11px; }
+.map .leaflet-control-attribution a { color: var(--mist); }
+.map .leaflet-bar { border-color: var(--line); }
+.map .leaflet-bar a { background: var(--deep); color: var(--ice); border-color: var(--line); }
+.phone-dot { stroke: var(--ice); stroke-width: 2; fill: var(--arc); fill-opacity: 1; }
+.route-line { stroke: var(--arc); stroke-width: 6; stroke-opacity: 0.9; }
+.route-end { stroke: var(--ice); stroke-width: 2; fill: var(--gold); fill-opacity: 1; }
+#route-map { grid-template-columns: minmax(0, 1fr) 300px; }
+#route-map header { grid-column: 1 / -1; }
+#route-map .map-note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#route-title { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#route-steps { margin: 0; padding: 0; list-style: none; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+#route-steps li + li { border-top: 1px solid var(--line); }
+.step { width: 100%; border-color: transparent; background: none; text-align: left; font-size: 15px; }
+.step small { display: block; color: var(--mist); }
+.open { margin-top: 8px; padding: 4px 14px; font-size: 15px; }
+.phone-around { stroke: none; fill: var(--arc); fill-opacity: 0.2; }
+#phone h2 { display: flex; justify-content: space-between; gap: 10px; }
+#phone h2 span { color: var(--mist); font-size: 14px; }
+.map-frame { position: relative; height: 130px; border: 1px solid var(--line); }
+.map-frame .map { height: 100%; }
+/* Tutta la mappina si clicca, tranne il credito */
+.enlarge { position: absolute; inset: 0 0 18px; padding: 0; border: 0; background: none; }
+.enlarge:hover { background: var(--fill); }
+
 /* Riquadri: due angoli tagliati, gli altri due accesi */
 
 .hud {
@@ -406,11 +455,26 @@ footer {
 #power-menu button:hover:enabled { background: var(--fill); border-color: var(--line); }
 #power-menu small { display: block; font-size: 14px; color: var(--mist); }
 
+/* Schermo basso: con la mappa del telefono, gli altri riquadri a sinistra si stringono per starci tutti */
+
+@media (max-height: 960px) {
+  .widgets:has(#phone:not([hidden])) {
+    gap: 8px;
+    .hud { padding-block: 8px 10px; }
+    .clock { font-size: 56px; }
+    #weather .dial { width: 62px; font-size: 21px; }
+    #weather .rows { margin-top: 2px; row-gap: 0; }
+    .credits { margin-top: 2px; }
+    .map-frame { height: 106px; }
+    .dials + p { margin-top: 2px; }
+  }
+}
+
 /* Finestra stretta: resta l'essenziale */
 
 @media (max-width: 1100px) {
   body { grid-template: auto minmax(180px, 1fr) minmax(0, 1fr) auto / minmax(0, 1fr); padding: 16px; }
-  .strip, #weather .rows, #system, .news { display: none; }
+  .strip, #weather .rows, #system, #phone, .news { display: none; }
   .widgets { flex-direction: row; }
   .widgets .hud { flex: 1; }
   .clock { font-size: 48px; }

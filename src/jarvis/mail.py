@@ -9,7 +9,7 @@ import logging
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict, dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from html import unescape
 from pathlib import Path
 from typing import Annotated, Any
@@ -29,6 +29,7 @@ MAX_MESSAGES = 12
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 MAX_NEW = 20  # messaggi nuovi valutati per volta
 STATE_FILE = DATA_DIR / "mail.json"
+SHOWN, SHOWN_FOR = 4, timedelta(days=3)  # messaggi importanti da mostrare, e per quanto
 
 TRIAGE = """\
 Ecco le email appena arrivate all'utente. Scegli solo quelle importanti per una persona: scadenze, \
@@ -61,7 +62,7 @@ class Mailbox:
         """I messaggi degli ultimi giorni, dal più nuovo."""
         return await self._read(self._recent, days)
 
-    async def after(self, state: dict[str, int]) -> tuple[dict[str, int], list[Message]]:
+    async def after(self, state: dict[str, Any]) -> tuple[dict[str, int], list[Message]]:
         """I messaggi arrivati dopo state, e lo stato da cui ripartire la prossima volta."""
         return await self._read(self._after, state)
 
@@ -98,7 +99,7 @@ class Mailbox:
                 uids = _search(box, "SINCE", f"{since.day}-{month}-{since.year}")
             return [_fetch(box, uid) for uid in reversed(uids[-MAX_MESSAGES:])]
 
-    def _after(self, state: dict[str, int]) -> tuple[dict[str, int], list[Message]]:
+    def _after(self, state: dict[str, Any]) -> tuple[dict[str, int], list[Message]]:
         with self._open() as box:
             validity = int(box.response("UIDVALIDITY")[1][0] or 0)
             last = state.get("uid", 0) if state.get("validity") == validity else None
@@ -179,18 +180,26 @@ class MailWatch:
         self._mailbox = mailbox
         self._think = think
         self._state_file = state_file
+        try:
+            self._state = json.loads(state_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self._state = {}
+
+    @property
+    def important(self) -> list[dict[str, str]]:
+        """Gli ultimi messaggi importanti, dal più nuovo: restano anche dopo un riavvio."""
+        since = (datetime.now() - SHOWN_FOR).isoformat()
+        return [m for m in self._state.get("importanti", []) if m["trovata"] > since]
 
     async def check(self) -> list[dict[str, str]]:
         """I messaggi importanti arrivati dall'ultima volta."""
-        try:
-            state = json.loads(self._state_file.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            state = {}
-        state, new = await self._mailbox.after(state)
+        state, new = await self._mailbox.after(self._state)
         important = await self._triage(new) if new else []
+        found = [m | {"trovata": datetime.now().isoformat()} for m in reversed(important)]
+        self._state = {**state, "importanti": [*found, *self.important][:SHOWN]}
         # Solo ora: se il modello non risponde, si riprova al prossimo giro
         self._state_file.parent.mkdir(exist_ok=True)
-        self._state_file.write_text(json.dumps(state), encoding="utf-8")
+        self._state_file.write_text(json.dumps(self._state, ensure_ascii=False), encoding="utf-8")
         return important
 
     async def _triage(self, messages: list[Message]) -> list[dict[str, str]]:

@@ -25,7 +25,7 @@ class FakeBrain:
     def __init__(self, *events):
         self.events, self.asked = events, []
 
-    async def ask(self, text):
+    async def ask(self, text, from_phone=False):
         self.asked.append(text)
         for event in self.events:
             if isinstance(event, Exception):

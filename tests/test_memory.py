@@ -221,7 +221,7 @@ async def test_announcements_wait_for_the_answer_in_progress():
     played, finish = [], asyncio.Event()
 
     class SlowBrain:
-        async def ask(self, text):
+        async def ask(self, text, from_phone=False):
             await finish.wait()
             yield TextDelta("Risposta.")
             yield TurnDone("m", 1, 1)

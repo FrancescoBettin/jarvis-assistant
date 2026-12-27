@@ -6,6 +6,7 @@ const TOOLS = {
   get_weather: "ha controllato il meteo",
   get_location: "ha guardato dove siete",
   find_phone: "ha cercato il telefono",
+  plan_route: "ha preparato un percorso",
   open_website: "ha aperto il browser",
   open_app: "ha avviato un programma",
   close_app: "vuole chiudere un programma",
@@ -171,7 +172,8 @@ function discard(kind, entry) {
   return button;
 }
 
-const WIDGETS = {
+/** Come si disegna ogni riquadro. Quelli con una mappa, solo sul PC, li aggiungono map.js e route.js. */
+export const WIDGETS = {
   weather({ localita, adesso, previsioni }) {
     const now = element("p", "now");
     // Il quadrante dice a che punto è la temperatura tra la minima e la massima di oggi

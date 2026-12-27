@@ -29,6 +29,7 @@ from jarvis.phone_position import PhonePosition
 from jarvis.places import user_location
 from jarvis.reasoning import MAX_REMEMBERED, Outcome, Reasoner
 from jarvis.reminders import Reminders, reminder_tools
+from jarvis.routes import Routes
 from jarvis.search import can_search, search_tool
 from jarvis.telegram import Telegram, TelegramError, telegram_tool
 from jarvis.toolkit import Tool, ToolError
@@ -40,7 +41,6 @@ MAIL_INTERVAL = 15 * 60
 GOOGLE_INTERVAL = 60 * 60
 NOTICES_INTERVAL = 60
 BIRTHDAYS_AHEAD = 31  # giorni
-SHOWN_MAIL = 4
 TELEGRAM_RETRIES = (5, 30, 120, 600)  # secondi tra un tentativo e l'altro
 
 Show = Callable[[str, dict[str, Any]], None]  # nome del riquadro e dati
@@ -58,6 +58,7 @@ class Services:
             if settings.telegram_token
             else None
         )
+        self.phone: PhonePosition | None = None
         self._settings, self._data_dir = settings, data_dir
         self._account = (
             GoogleAccount(settings.google_id, settings.google_secret, data_dir)
@@ -85,9 +86,10 @@ class Services:
             self.tools.append(search_tool(settings, guard))
         if self.telegram and self.telegram.paired:
             self.tools.append(telegram_tool(self.telegram))
-            phone = PhonePosition(data_dir / "telefono.json", user_location.move)
-            self.telegram.located = phone.update
-            self.tools.append(phone.tool())
+            self.phone = PhonePosition(data_dir / "telefono.json", user_location.move)
+            self.telegram.located = self.phone.update
+            self.tools.append(self.phone.tool())
+        self.routes = Routes(guard, self.phone, self.telegram)
         if self.agenda:
             self.tools.append(agenda_tool(self.agenda, guard, self.contacts))
         if self.contacts:
@@ -103,7 +105,7 @@ class Services:
     @property
     def background_tools(self) -> list[Tool]:
         """Quelli che funzionano solo se poi gira anche run."""
-        return [*reminder_tools(self.reminders), self.reasoner.tool()]
+        return [*reminder_tools(self.reminders), self.routes.tool(), self.reasoner.tool()]
 
     def calendar_tools(self, propose: Propose) -> list[Tool]:
         """Quelli che cambiano il calendario; propose chiede la conferma."""
@@ -138,7 +140,10 @@ class Services:
         }
 
     def discard(self, kind: str, entry: str) -> bool:
-        """Toglie un appunto o un promemoria scelto sullo schermo; False se non c'è più."""
+        """Toglie una voce scelta sullo schermo; False se non c'è più."""
+        if kind == "route":
+            self.routes.clear()
+            return True
         if kind == "note":
             return entry in self.notebook.notes and self.notebook.delete(entry)
         for reminder in self.reminders.entries:
@@ -207,6 +212,11 @@ class Services:
 
         self.notebook.changed = show_notebook
         self.reminders.changed = lambda: show("reminders", {"promemoria": self.reminders.entries})
+        self.routes.changed = lambda route: show("route", route)
+        if self.phone:
+            self.phone.changed = lambda: show("phone", self.phone.show())
+            if self.phone.last:
+                self.phone.changed()
         self.notebook.changed()
         self.reminders.changed()
         async with asyncio.TaskGroup() as tasks:
@@ -261,8 +271,13 @@ class Services:
                     _repeat("Avvisi", NOTICES_INTERVAL, lambda _: None, self._notify, notices, say)
                 )
             if self.mailbox:
-                watch = MailWatch(self.mailbox, lambda text: _advise(adviser, text))
-                alerts: list[dict[str, str]] = []
+                watch = MailWatch(
+                    self.mailbox,
+                    lambda text: _advise(adviser, text),
+                    self._data_dir / "mail.json",
+                )
+                if watch.important:  # quelle di prima, senza aspettare la rete
+                    show("mail", {"messaggi": watch.important})
                 tasks.create_task(
                     _repeat(
                         "Posta",
@@ -270,7 +285,6 @@ class Services:
                         reporter("Posta"),
                         self._check_mail,
                         watch,
-                        alerts,
                         show,
                     )
                 )
@@ -331,20 +345,19 @@ class Services:
         if expires and expires - datetime.now() <= EXPIRY_NOTICE:
             raise ToolError(f"il collegamento scade il {expires:%d/%m alle %H:%M}")
 
-    async def _check_mail(self, watch: MailWatch, alerts: list[dict[str, str]], show: Show) -> None:
+    async def _check_mail(self, watch: MailWatch, show: Show) -> None:
         important = await watch.check()
-        alerts[:] = [*reversed(important), *alerts][:SHOWN_MAIL]
-        show("mail", {"messaggi": alerts})
+        show("mail", {"messaggi": watch.important})
         if important and self.telegram and self.telegram.paired:
             lines = [f"{m['oggetto']}\n{m['da']}\n{m['riassunto']}" for m in important]
             await self.telegram.send("📬 Posta importante\n\n" + "\n\n".join(lines))
 
 
 async def reply(brain: Brain, text: str) -> tuple[str, str]:
-    """La risposta intera, per chi non la mostra in streaming, e gli indirizzi delle fonti."""
+    """La risposta intera a chi scrive da Telegram, e gli indirizzi delle fonti."""
     answer, links = "", ""
     try:
-        async for event in brain.ask(text):
+        async for event in brain.ask(text, from_phone=True):
             match event:
                 case TextDelta(text=delta):
                     answer += delta

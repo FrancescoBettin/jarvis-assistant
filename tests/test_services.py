@@ -4,7 +4,7 @@ import asyncio
 import imaplib
 import json
 from contextlib import suppress
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from email.message import EmailMessage
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -229,6 +229,55 @@ async def test_watch_reports_only_new_important_mail(imap, tmp_path):
     assert [m["oggetto"] for m in await watch.check()] == ["Bolletta"]
     assert "Già qui" not in asked[0] and "Sconti" in asked[0]
     assert await watch.check() == []
+
+
+async def test_important_mail_is_still_shown_after_a_restart(imap, tmp_path):
+    async def think(_):
+        return '{"importanti": [{"n": 1, "riassunto": "Scade domani"}]}'
+
+    file = tmp_path / "mail.json"
+    box = Mailbox("imap.gmail.com", "io", "abcdefgh")
+    imap.messages[1] = written("Già qui", "x")
+    watch = MailWatch(box, think, file)
+    await watch.check()
+    for uid in range(2, 8):
+        imap.messages[uid] = written(f"Bolletta {uid}", "x")
+        await watch.check()
+
+    watch = MailWatch(box, think, file)
+    titles = [f"Bolletta {uid}" for uid in (7, 6, 5, 4)]
+    assert [m["oggetto"] for m in watch.important] == titles
+    assert await watch.check() == []  # non si riavvisa
+    assert [m["oggetto"] for m in watch.important] == titles
+
+    state = json.loads(file.read_text(encoding="utf-8"))
+    for shown in state["importanti"][1:]:
+        shown["trovata"] = (datetime.now() - timedelta(days=4)).isoformat()
+    file.write_text(json.dumps(state), encoding="utf-8")
+    assert [m["oggetto"] for m in MailWatch(box, think, file).important] == ["Bolletta 7"]
+
+
+async def test_the_panel_shows_important_mail_at_once(imap, tmp_path):
+    found = {
+        "da": "Anna",
+        "oggetto": "Cena",
+        "riassunto": "x",
+        "trovata": datetime.now().isoformat(),
+    }
+    file = tmp_path / "mail.json"
+    file.write_text(json.dumps({"validity": 7, "uid": 0, "importanti": [found]}), "utf-8")
+    settings = Settings(mail_user="io", mail_password="sbagliata")  # la casella non risponde
+    services, shown = Services(settings, Guard(), tmp_path), {}
+    running = asyncio.create_task(
+        services.run(None, None, None, None, None, None, shown.__setitem__)
+    )
+    async with asyncio.timeout(2):
+        while "services" not in shown:
+            await asyncio.sleep(0.01)
+    assert shown["mail"] == {"messaggi": [found]}
+    running.cancel()
+    with suppress(asyncio.CancelledError):
+        await running
 
 
 async def test_watch_tries_again_if_the_model_is_unavailable(imap, tmp_path):

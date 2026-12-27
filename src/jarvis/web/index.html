@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jarvis</title>
 <link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css">
+<script defer src="vendor/leaflet/leaflet.js"></script>
 <script type="module" src="app.js"></script>
 </head>
 <body data-state="offline">
@@ -28,12 +30,34 @@
   <div id="calendar-day" aria-live="polite"></div>
 </section>
 
+<section id="route-map" class="hud map-card" aria-labelledby="route-title" popover>
+  <header>
+    <h2 id="route-title"></h2>
+    <span id="route-summary" class="map-note"></span>
+    <button type="button" id="route-whole">Tutto il percorso</button>
+    <button type="button" id="route-close" aria-label="Chiudi">✕</button>
+  </header>
+  <div id="route-large" class="map"></div>
+  <ol id="route-steps"></ol>
+</section>
+
+<section id="phone-map" class="hud map-card" aria-labelledby="phone-map-title" popover>
+  <header>
+    <h2 id="phone-map-title">Telefono</h2>
+    <span id="phone-map-seen" class="map-note"></span>
+    <button type="button" id="phone-map-follow" hidden>Segui</button>
+    <button type="button" id="phone-map-close" aria-label="Chiudi">✕</button>
+  </header>
+  <div id="phone-map-large" class="map"></div>
+</section>
+
 <aside class="widgets" aria-label="Informazioni">
   <section class="hud">
     <time id="clock" class="clock"></time>
     <button type="button" id="today" title="Apri il calendario"><span id="date"></span></button>
   </section>
   <section id="weather" class="hud" hidden></section>
+  <section id="phone" class="hud" aria-label="Posizione del telefono" hidden></section>
   <section id="system" class="hud" hidden></section>
   <section id="services" class="hud" aria-label="Servizi collegati" hidden></section>
 </aside>
@@ -50,6 +74,7 @@
 <section class="talk" aria-label="Conversazione">
   <div class="news">
     <section id="reasoning" class="hud" aria-label="Ragionamento" hidden></section>
+    <section id="route" class="hud" aria-label="Percorso" hidden></section>
     <section id="agenda" class="hud" aria-label="Agenda" hidden></section>
     <section id="birthdays" class="hud" aria-label="Compleanni" hidden></section>
     <section id="reminders" class="hud" aria-label="Promemoria" hidden></section>

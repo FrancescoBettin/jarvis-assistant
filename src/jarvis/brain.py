@@ -166,14 +166,14 @@ class Brain:
                 [{"role": "user", "content": question}, {"role": "assistant", "content": answer}]
             )
 
-    async def ask(self, text: str) -> AsyncGenerator[Event]:
+    async def ask(self, text: str, from_phone: bool = False) -> AsyncGenerator[Event]:
         """Un turno di conversazione. Entra nella storia solo se arriva in fondo."""
-        async with self._answering, aclosing(self._ask(text)) as events:
+        async with self._answering, aclosing(self._ask(text, from_phone)) as events:
             async for event in events:
                 yield event
 
-    async def _ask(self, text: str) -> AsyncGenerator[Event]:
-        self._guard.new_request(text)
+    async def _ask(self, text: str, from_phone: bool) -> AsyncGenerator[Event]:
+        self._guard.new_request(text, from_phone)
         turn: Turn = [{"role": "user", "content": text}]
         if self._shortcut and (answer := await self._shortcut(text)) is not None:
             yield TextDelta(answer)

@@ -20,13 +20,14 @@ SAVING = re.compile(
 class Guard:
     def __init__(self) -> None:
         self.request = ""  # ultima richiesta dell'utente
+        self.from_phone = False  # e se l'ha fatta dal telefono
         self._recent: deque[str] = deque(maxlen=3)
         self.read_outside_text = False  # la conversazione contiene testi scritti da altri
         self.sources: list[dict[str, str]] = []  # pagine trovate per la domanda in corso
         self._links: set[str] = set()  # quelle delle domande precedenti
 
-    def new_request(self, text: str) -> None:
-        self.request = text
+    def new_request(self, text: str, from_phone: bool = False) -> None:
+        self.request, self.from_phone = text, from_phone
         self._recent.append(text)
         self._links |= {source["url"] for source in self.sources}
         self.sources = []

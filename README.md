@@ -161,10 +161,16 @@ Facoltativi: ciascuno si accende compilando le sue righe nel `.env`, dove è spi
 
 - **Telegram**: scrivi o manda vocali al tuo bot da ovunque, a PC acceso. Risponde solo alla tua chat, e
   ai vocali anche a voce. "Mandamelo su Telegram" ti invia un testo sul telefono.
-- **Dov'è il telefono**: "dov'è il mio telefono?", "fammelo vedere sulla mappa" (si apre sul PC). Nella chat con il
-  bot: graffetta, Posizione, Condividi posizione in tempo reale, meglio se senza scadenza. Vale anche per il meteo. Se
+- **Dov'è il telefono**: "dov'è il mio telefono?", "fammelo vedere sulla mappa" (si apre Google Maps sul PC). Nella chat con il
+  bot: graffetta, Posizione, Condividi posizione in tempo reale, meglio se senza scadenza. Vale anche per il meteo. Il
+  riquadro Telefono lo segue su una mappa, che con un clic si ingrandisce: a OpenStreetMap, che la disegna, il PC
+  chiede la zona intorno al telefono. Se
   la condivisione finisce, Jarvis dice l'ultima posizione e di quando è. Passa dai server di Telegram; l'ultima resta
   in `data/telefono.json`, e solo quando la si chiede va, precisa, a Nominatim per l'indirizzo, che arriva al modello.
+- **Percorsi**: "che strada faccio per andare all'Arena di Verona?", "guidami verso casa". Dal PC si apre una scheda con
+  la mappa e le indicazioni; dal telefono, o da Telegram, arriva su Telegram il link che avvia Google Maps. Per "casa"
+  serve l'indirizzo: "ricordati che abito in via...". Partenza e arrivo vanno a Nominatim e a
+  [Valhalla](https://github.com/valhalla/valhalla), sul server gratuito di FOSSGIS, che non conosce il traffico.
 - **Agenda**: impegni da uno o più calendari iCal, a voce e nel pannello.
 - **Google Calendar**: "segna dentista martedì alle 15", "togli il dentista di martedì". Ripete cosa sta per fare e
   aspetta il sì. Scrive sul primo calendario in `JARVIS_CALENDARS` o, se non ce ne sono, su quello principale. Gli
@@ -174,7 +180,7 @@ Facoltativi: ciascuno si accende compilando le sue righe nel `.env`, dove è spi
 - **Rubrica**: "che numero ha Anna?", "chi compie gli anni questo mese?". I compleanni sono anche nell'agenda, nel
   punto della giornata, in un riquadro e segnati in oro sui giorni del mese.
 - **Posta**: "ci sono email importanti?". Ogni 15 minuti valuta quelle nuove e avvisa, nel pannello e su
-  Telegram, solo per quelle che contano. Non segna come letto, non risponde e non cancella.
+  Telegram, solo per quelle che contano; nel pannello le ultime quattro restano tre giorni, anche dopo un riavvio. Non segna come letto, non risponde e non cancella.
 
 ### Collegare Google
 
@@ -218,7 +224,8 @@ uv run ruff format
 - `toolkit.py`: il decoratore `@tool`.
 - `cli.py`: avvio e chat da terminale.
 - `panel.py`: server del pannello, solo locale. La pagina è in `web/`.
-  `web/calendar.js` è il calendario.
+  `web/calendar.js` è il calendario, `web/map.js` la mappa del telefono e `web/route.js` i percorsi, con
+  [Leaflet](https://leafletjs.com) 1.9.4 in `web/vendor/`.
 - `phone.py`: server della pagina per il telefono, dietro Tailscale.
 - `voice.py`: conversazione a voce, con interruzione. Produce eventi per terminale e pannello.
 - `listening.py`: ascolto a mani libere, "Svegliati Jarvis" e congedi.
@@ -232,6 +239,7 @@ uv run ruff format
 - `services.py`: servizi collegati e lavoro in sottofondo.
 - `telegram.py`, `agenda.py`, `mail.py`: i singoli servizi.
 - `google.py`, `contacts.py`, `google_calendar.py`: collegamento all'account Google, rubrica e calendario.
+- `routes.py`: percorsi, nel pannello o come link per il telefono.
 - `phone_position.py`: dov'è il telefono, dalla posizione condivisa su Telegram.
 - `notices.py`: avvisi per impegni e compleanni.
 - `notebook.py`, `reminders.py`, `search.py`: memoria e appunti, promemoria, ricerca sul web.
@@ -261,7 +269,8 @@ uv run ruff format
 14. Scrittura sul calendario, avvisi e Google da ricollegare con un clic (fatto)
 15. Calendario nel pannello e riquadri che si toccano (fatto)
 16. Installer per Windows e Mac, con configurazione guidata (fatto; su Mac ancora da provare)
-17. Posizione da Windows senza permessi, e del telefono da Telegram (da provare)
+17. Posizione da Windows senza permessi, e del telefono da Telegram (fatto)
+18. Mappa del telefono e percorsi nel pannello, link al navigatore sul telefono (fatto)
 
 ## Crediti
 

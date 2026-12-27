@@ -403,7 +403,8 @@ class VoiceSession:
         self._saying = ""
         splitter, answered_by = SentenceSplitter(), None
         try:
-            async for event in self._brain.ask(text):
+            from_phone = self._output is not self._speaker
+            async for event in self._brain.ask(text, from_phone=from_phone):
                 match event:
                     case TextDelta(text=delta):
                         self._emit({"type": "text", "text": delta})

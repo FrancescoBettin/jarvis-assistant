@@ -76,7 +76,15 @@ async def events(client, *wanted):
 
 
 async def test_page_is_served_with_its_files(client):
-    for path in ("/", "/app.js", "/reactor.js", "/style.css", "/icon.svg"):
+    for path in (
+        "/",
+        "/app.js",
+        "/map.js",
+        "/route.js",
+        "/vendor/leaflet/leaflet.js",
+        "/style.css",
+        "/icon.svg",
+    ):
         response = await client.get(path)
         assert response.status_code == 200, path
         assert "default-src 'self'" in response.headers["Content-Security-Policy"]
@@ -328,7 +336,8 @@ async def test_discarding_and_reconnecting(panel, client):
     assert await act(action="discard", kind="note", entry="x") == 204
     assert await act(action="discard", kind="reminder", entry="sparito") == 409
     assert await act(action="discard", kind="memoria", entry="x") == 400
-    assert panel.services.discarded == [("note", "x"), ("reminder", "sparito")]
+    assert await act(action="discard", kind="route", entry="") == 204
+    assert panel.services.discarded == [("note", "x"), ("reminder", "sparito"), ("route", "")]
     assert await act(action="google") == 204
     assert panel.services.reconnected == 1
 

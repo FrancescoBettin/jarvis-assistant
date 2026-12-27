@@ -58,6 +58,7 @@ class PhonePosition:
         self._file = file
         self._move = move  # sposta anche l'utente, per il meteo
         self._clock = clock
+        self.changed: Callable[[], None] = lambda: None
         self.last: Fix | None = None
         try:
             self.last = Fix(**json.loads(file.read_text(encoding="utf-8")))
@@ -73,11 +74,24 @@ class PhonePosition:
         if last and not fix.until and last.until and fix.share != last.share:
             return  # è finita una condivisione vecchia, non quella in corso
         self.last = fix
+        self.changed()
         self._file.parent.mkdir(parents=True, exist_ok=True)
         self._file.write_text(json.dumps(asdict(fix)), encoding="utf-8")
         # A PC spento le posizioni si accumulano: una vecchia non dice dov'è l'utente adesso
         if self._clock().timestamp() - fix.when < PHONE_PRIORITY:
             await self._move(fix.latitude, fix.longitude, True)
+
+    def show(self) -> dict[str, Any] | None:
+        """Quello che serve alla mappa del pannello."""
+        if (fix := self.last) is None:
+            return None
+        return {
+            "latitudine": fix.latitude,
+            "longitudine": fix.longitude,
+            "precisione_m": fix.accuracy,
+            "visto": fix.when,
+            "fino_a": fix.until,
+        }
 
     def tool(self) -> Tool:
         @tool
@@ -94,9 +108,9 @@ class PhonePosition:
             fix = self.last
             if fix is None:
                 raise ToolError(f"Il telefono non condivide la posizione. {HOW_TO_SHARE}")
+            # Un link così non richiede chiavi: developers.google.com/maps/documentation/urls
             link = (
-                f"https://www.openstreetmap.org/?mlat={fix.latitude}&mlon={fix.longitude}"
-                f"#map=17/{fix.latitude}/{fix.longitude}"
+                f"https://www.google.com/maps/search/?api=1&query={fix.latitude}%2C{fix.longitude}"
             )
             if open_map:
                 webbrowser.open(link)

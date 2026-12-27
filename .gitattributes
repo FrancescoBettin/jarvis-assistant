@@ -1,2 +1,4 @@
 # bash non accetta le righe di Windows
 *.sh text eol=lf
+# Librerie di altri, così come sono
+src/jarvis/web/vendor/** -text linguist-vendored

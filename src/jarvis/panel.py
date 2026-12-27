@@ -52,7 +52,9 @@ ASK_BROWSER = sys.platform != "win32"  # la posizione: Windows la dà senza chie
 
 SECURITY_HEADERS = {
     "Cache-Control": "no-cache",
-    "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'",
+    # Le immagini di fuori sono i pezzi della mappa; data: è quella vuota che usa Leaflet
+    "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; "
+    "img-src 'self' data: https://tile.openstreetmap.org",
     "Cross-Origin-Resource-Policy": "same-origin",
 }
 
@@ -355,7 +357,7 @@ class Panel:
         match action:
             case {
                 "action": "discard",
-                "kind": "note" | "reminder" as kind,
+                "kind": "note" | "reminder" | "route" as kind,
                 "entry": str(entry),
             } if self.services:
                 if not self.services.discard(kind, entry):

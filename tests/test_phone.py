@@ -29,7 +29,7 @@ class FakeBrain:
     def __init__(self):
         self.asked = []
 
-    async def ask(self, text):
+    async def ask(self, text, from_phone=False):
         self.asked.append(text)
         yield TextDelta("Prima frase. Seconda frase.")
         yield TurnDone("a", 1, 1)
@@ -134,6 +134,19 @@ async def test_a_recording_is_answered_on_the_phone_only(client, jarvis):
     assert jarvis.pc.played == []
     turn = jarvis.panel._snapshot()["turns"][0]  # la conversazione è la stessa del PC
     assert (turn["user"], turn["text"]) == ("dal telefono", "Prima frase. Seconda frase.")
+
+
+async def test_the_brain_knows_who_is_asking_from_the_phone(client, jarvis, monkeypatch):
+    origins = []
+
+    async def ask(text, from_phone=False):
+        origins.append(from_phone)
+        yield TextDelta("ok")
+
+    monkeypatch.setattr(jarvis.brain, "ask", ask)
+    await client.post("/ask", content="ciao")
+    await (await jarvis.session.ask("ciao"))
+    assert origins == [True, False]
 
 
 async def test_a_muted_phone_gets_no_voice(client, jarvis):

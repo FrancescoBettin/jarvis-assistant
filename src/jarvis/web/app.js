@@ -1,5 +1,7 @@
 import { $, act, connect, element, modelName, named } from "./common.js";
 import { refreshCalendar, setUpCalendar, showMonth } from "./calendar.js";
+import "./map.js";
+import { showRoute } from "./route.js";
 import { createReactor } from "./reactor.js";
 
 const reactor = createReactor($("reactor"), $("core"));
@@ -203,6 +205,7 @@ const handlers = {
   state: ({ state }) => setState(state),
   widget({ name, data }) {
     if (name === "memories") showMemories(data);
+    if (name === "route") queueMicrotask(showRoute); // appena pronto si apre da solo
     if (["agenda", "birthdays", "reminders"].includes(name)) refreshCalendar();
   },
   user: ({ text }) => (exchange = text),

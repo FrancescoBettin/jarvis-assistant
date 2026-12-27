@@ -16,10 +16,11 @@ log = logging.getLogger(__name__)
 SEARCH_URL = "https://geocoding-api.open-meteo.com/v1/search"
 # Servizio gratuito di OpenStreetMap: al massimo una richiesta al secondo, un User-Agent proprio e
 # il credito a schermo. Regole: https://operations.osmfoundation.org/policies/nominatim/
-REVERSE_URL = "https://nominatim.openstreetmap.org/reverse"
+NOMINATIM_URL = "https://nominatim.openstreetmap.org"
 USER_AGENT = "personal-voice-assistant/1.0"
 HTTP_TIMEOUT = 8.0
 POSITION_TIMEOUT = 30.0
+NEARBY = 0.5  # gradi, qualche decina di chilometri
 PHONE_PRIORITY = 60 * 60  # secondi in cui vale la posizione del telefono, non quella del PC
 
 
@@ -50,20 +51,41 @@ async def find_place(city: str) -> Place:
     return Place(name, place["latitude"], place["longitude"])
 
 
+_nominatim_free = 0.0  # quando si potrà fare la prossima richiesta
+
+
+async def _nominatim(path: str, params: dict[str, Any]) -> Any:
+    global _nominatim_free
+    now = time.monotonic()
+    wait, _nominatim_free = _nominatim_free - now, max(now, _nominatim_free) + 1
+    if wait > 0:
+        await asyncio.sleep(wait)
+    async with httpx2.AsyncClient(
+        timeout=HTTP_TIMEOUT, headers={"User-Agent": USER_AGENT}
+    ) as client:
+        params = {**params, "format": "jsonv2", "accept-language": "it"}
+        return await get_json(client, f"{NOMINATIM_URL}/{path}", params)
+
+
+async def find_address(text: str, near: Place | None = None) -> Place:
+    """Un indirizzo o un luogo preciso; tra gli omonimi, quello più vicino a near."""
+    params = {"q": text, "limit": 1}
+    if near:  # preferisce questa zona, senza escludere il resto
+        west, east = near.longitude - NEARBY, near.longitude + NEARBY
+        params["viewbox"] = f"{west},{near.latitude + NEARBY},{east},{near.latitude - NEARBY}"
+    try:
+        found = await _nominatim("search", params)
+    except httpx2.HTTPError as e:
+        raise ToolError(f"Ricerca dell'indirizzo non riuscita ({type(e).__name__})") from e
+    if not found:
+        raise ToolError(f"Indirizzo non trovato: {text}. Prova con via e comune")
+    return Place(found[0]["display_name"], float(found[0]["lat"]), float(found[0]["lon"]))
+
+
 async def _reverse(latitude: float, longitude: float, zoom: int) -> dict[str, Any]:
     """Cosa c'è in un punto; vuoto se il servizio non risponde."""
-    params = {
-        "lat": latitude,
-        "lon": longitude,
-        "zoom": zoom,
-        "format": "jsonv2",
-        "accept-language": "it",
-    }
     try:
-        async with httpx2.AsyncClient(
-            timeout=HTTP_TIMEOUT, headers={"User-Agent": USER_AGENT}
-        ) as client:
-            return await get_json(client, REVERSE_URL, params)
+        return await _nominatim("reverse", {"lat": latitude, "lon": longitude, "zoom": zoom})
     except httpx2.HTTPError as e:
         log.warning("Nome della località non trovato: %s", type(e).__name__)
         return {}

@@ -48,8 +48,18 @@ async def test_says_where_the_phone_is(position, move, address):
     found = await find(position)
     assert found["indirizzo"] == "Via Roma 1, Padova"
     assert (found["minuti_fa"], found["condivisione"]) == (3, "attiva")
-    assert "mlat=45.4&mlon=11.9" in found["mappa"]
+    assert "query=45.4%2C11.9" in found["mappa"]
     move.assert_awaited_once_with(45.4, 11.9, True)
+
+
+async def test_the_map_follows_every_move(position):
+    shown = []
+    position.changed = lambda: shown.append(position.show())
+    assert position.show() is None
+    await position.update(shared(minutes_ago=2))
+    await position.update(shared(latitude=45.5))
+    assert [place["latitudine"] for place in shown] == [45.4, 45.5]
+    assert shown[-1]["visto"] == NOW.timestamp() < shown[-1]["fino_a"]
 
 
 async def test_the_address_is_looked_up_only_when_asked(position, address):
