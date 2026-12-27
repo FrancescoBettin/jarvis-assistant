@@ -45,6 +45,7 @@ class FakeDevice:
 
 @pytest.fixture
 async def panel(monkeypatch):
+    monkeypatch.setattr(panel_module, "ASK_BROWSER", True)  # nei test niente posizione vera
     monkeypatch.setattr(panel_module, "read_system_status", lambda: {"cpu_pct": 1})
     with socket.create_server(("127.0.0.1", 0)) as probe:
         port = probe.getsockname()[1]
@@ -152,6 +153,7 @@ async def test_a_page_opened_later_finds_the_conversation(client, panel, session
 
 async def test_position_updates_the_weather(client, panel, monkeypatch):
     location = UserLocation()
+    location.changed = panel._moved.set
     monkeypatch.setattr(panel_module, "user_location", location)
     monkeypatch.setattr("jarvis.places._place_name", AsyncMock(return_value="Roma"))
     monkeypatch.setattr(panel_module, "fetch_weather", AsyncMock(return_value={"localita": "Roma"}))
@@ -163,6 +165,25 @@ async def test_position_updates_the_weather(client, panel, monkeypatch):
             if event.get("name") == "weather":
                 break
     assert event["data"] == {"localita": "Roma"}
+
+
+async def test_on_windows_the_position_is_read_without_asking(monkeypatch):
+    location = UserLocation()
+    position = AsyncMock(side_effect=[OSError("rete assente"), (41.9, 12.5)])
+    monkeypatch.setattr(panel_module, "ASK_BROWSER", False)
+    monkeypatch.setattr(panel_module, "POSITION_RETRY", 0)
+    monkeypatch.setattr(panel_module, "read_system_status", lambda: {"cpu_pct": 1})
+    monkeypatch.setattr(panel_module, "user_location", location)
+    monkeypatch.setattr(panel_module, "windows_position", position)
+    monkeypatch.setattr(panel_module, "fetch_weather", AsyncMock(return_value={"localita": "Roma"}))
+    monkeypatch.setattr("jarvis.places._place_name", AsyncMock(return_value="Roma"))
+    with socket.create_server(("127.0.0.1", 0)) as probe:
+        port = probe.getsockname()[1]
+    async with Panel(FakeBrain(), port).open(window=False) as panel, asyncio.timeout(5):
+        assert panel._snapshot()["ask_position"] is False
+        while "weather" not in panel._widgets:
+            await asyncio.sleep(0.01)
+    assert (await location.current()).latitude == 41.9
 
 
 async def test_reset_clears_the_conversation(client, panel, session):

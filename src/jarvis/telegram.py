@@ -14,6 +14,7 @@ import numpy as np
 from pydantic import Field
 
 from jarvis.audio_format import decode_audio, encode_voice
+from jarvis.phone_position import Fix, read_fix
 from jarvis.speech import SentenceSplitter
 from jarvis.toolkit import Tool, ToolError, tool
 
@@ -41,6 +42,7 @@ class Telegram:
     def __init__(self, token: str, chat_id: int | None) -> None:
         self._token = token
         self._chat_id = chat_id
+        self.located: Callable[[Fix], Awaitable[None]] | None = None  # posizione condivisa
         self._client = httpx2.AsyncClient(base_url=API, timeout=POLL_SECONDS + 15)
 
     @property
@@ -109,12 +111,15 @@ class Telegram:
                     "getUpdates",
                     offset=offset,
                     timeout=POLL_SECONDS,
-                    allowed_updates='["message"]',
+                    allowed_updates='["message", "edited_message"]',
                 )
                 report("")
                 for update in updates:
                     offset = update["update_id"] + 1  # letto, anche se poi qualcosa va storto
-                    await self._receive(update.get("message") or {}, answer, stt, tts)
+                    if moved := update.get("edited_message"):
+                        await self._follow(moved)
+                    else:
+                        await self._receive(update.get("message") or {}, answer, stt, tts)
             except TelegramError as e:
                 if e.status in (401, 404):
                     print("Telegram: token non valido, controlla JARVIS_TELEGRAM_TOKEN.")
@@ -126,6 +131,20 @@ class Telegram:
             except Exception:
                 log.exception("Errore con un messaggio di Telegram")
                 await asyncio.sleep(RETRY_SECONDS)
+
+    async def _follow(self, message: dict[str, Any]) -> bool:
+        """La posizione in tempo reale: arriva in un messaggio, che poi cambia a ogni spostamento.
+
+        Restituisce se la sta seguendo. Gli altri messaggi corretti si ignorano.
+        """
+        chat = message.get("chat", {})
+        if chat.get("type") != "private" or chat["id"] != self._chat_id:
+            return False
+        if self.located is None or "location" not in message or "venue" in message:
+            return False
+        fix = read_fix(message)
+        await self.located(fix)
+        return bool(fix.until)
 
     async def _receive(
         self,
@@ -147,6 +166,15 @@ class Telegram:
             )
             return
         if chat["id"] != self._chat_id:
+            return
+        if "location" in message:
+            # Un punto fermo può essere un posto qualsiasi: conta solo quella in tempo reale
+            live = "live_period" in message["location"] and await self._follow(message)
+            await self.send(
+                "Ti seguo: chiedimi quando vuoi dov'è il telefono."
+                if live
+                else "Per seguirti mi serve la posizione in tempo reale, non un punto fermo."
+            )
             return
         text, voice = message.get("text", ""), message.get("voice")
         if voice:

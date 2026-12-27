@@ -102,7 +102,7 @@ async def get_location() -> str:
     place = await user_location.current()
     if place is None:
         raise ToolError(
-            "Posizione sconosciuta: il browser o Windows non la danno, e JARVIS_CITY è vuota"
+            "Posizione sconosciuta: Windows o il browser non la danno, e JARVIS_CITY è vuota"
         )
     return place.name
 

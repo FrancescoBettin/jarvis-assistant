@@ -5,6 +5,7 @@ export const $ = (id) => document.getElementById(id);
 const TOOLS = {
   get_weather: "ha controllato il meteo",
   get_location: "ha guardato dove siete",
+  find_phone: "ha cercato il telefono",
   open_website: "ha aperto il browser",
   open_app: "ha avviato un programma",
   close_app: "vuole chiudere un programma",

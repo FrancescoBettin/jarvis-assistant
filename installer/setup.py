@@ -197,7 +197,7 @@ PAGES = (
         "Tu e lui",
         "Tu e lui",
         "Le risposte restano in un file su questo computer. Per il meteo Jarvis usa la tua "
-        "posizione: alla prima accensione il browser ti chiede il permesso.",
+        "posizione: su Mac, alla prima accensione, il browser ti chiede il permesso.",
         "identita",
         fields=(
             Field("user_name", "Come ti chiami"),

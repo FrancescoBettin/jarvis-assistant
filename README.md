@@ -78,10 +78,12 @@ ascolta, non risponde su Telegram e non avvisa dei promemoria.
 L'avvio all'accensione lo propone la configurazione. A mano, su Windows: copia il collegamento a Jarvis nella cartella che si apre con Win+R e `shell:startup`. Si
 disattiva da Impostazioni, App, Avvio; su Mac, cancellando `~/Library/LaunchAgents/jarvis.avvio.plist`.
 
-La posizione la dà il browser, che la prima volta chiede il permesso. Arrotondata a circa un
+Su Windows la posizione la legge Jarvis, senza chiedere: basta che in Impostazioni, Privacy e sicurezza,
+sia permessa alle app desktop. Su Mac la dà il browser, che chiede il permesso. Arrotondata a circa un
 chilometro, va a [Open-Meteo](https://open-meteo.com) per il meteo e a Nominatim, di OpenStreetMap,
 per il nome della città ([regole d'uso](https://operations.osmfoundation.org/policies/nominatim/)).
-Ai modelli arriva solo il nome della città, quando si chiede il meteo o dove ci si trova. Senza posizione vale
+Ai modelli arriva solo il nome della città, quando si chiede il meteo o dove ci si trova; per il telefono,
+anche l'indirizzo e le coordinate (vedi [Telegram](#telegram-agenda-e-posta)). Senza posizione vale
 `JARVIS_CITY`.
 
 Si chiama Jarvis dicendo "Svegliati Jarvis", anche con la domanda di seguito. Con "Buongiorno Jarvis" fa anche il
@@ -159,6 +161,10 @@ Facoltativi: ciascuno si accende compilando le sue righe nel `.env`, dove è spi
 
 - **Telegram**: scrivi o manda vocali al tuo bot da ovunque, a PC acceso. Risponde solo alla tua chat, e
   ai vocali anche a voce. "Mandamelo su Telegram" ti invia un testo sul telefono.
+- **Dov'è il telefono**: "dov'è il mio telefono?", "fammelo vedere sulla mappa" (si apre sul PC). Nella chat con il
+  bot: graffetta, Posizione, Condividi posizione in tempo reale, meglio se senza scadenza. Vale anche per il meteo. Se
+  la condivisione finisce, Jarvis dice l'ultima posizione e di quando è. Passa dai server di Telegram; l'ultima resta
+  in `data/telefono.json`, e solo quando la si chiede va, precisa, a Nominatim per l'indirizzo, che arriva al modello.
 - **Agenda**: impegni da uno o più calendari iCal, a voce e nel pannello.
 - **Google Calendar**: "segna dentista martedì alle 15", "togli il dentista di martedì". Ripete cosa sta per fare e
   aspetta il sì. Scrive sul primo calendario in `JARVIS_CALENDARS` o, se non ce ne sono, su quello principale. Gli
@@ -226,6 +232,7 @@ uv run ruff format
 - `services.py`: servizi collegati e lavoro in sottofondo.
 - `telegram.py`, `agenda.py`, `mail.py`: i singoli servizi.
 - `google.py`, `contacts.py`, `google_calendar.py`: collegamento all'account Google, rubrica e calendario.
+- `phone_position.py`: dov'è il telefono, dalla posizione condivisa su Telegram.
 - `notices.py`: avvisi per impegni e compleanni.
 - `notebook.py`, `reminders.py`, `search.py`: memoria e appunti, promemoria, ricerca sul web.
 - `news.py`, `briefing.py`: notizie e punto della giornata.
@@ -254,6 +261,7 @@ uv run ruff format
 14. Scrittura sul calendario, avvisi e Google da ricollegare con un clic (fatto)
 15. Calendario nel pannello e riquadri che si toccano (fatto)
 16. Installer per Windows e Mac, con configurazione guidata (fatto; su Mac ancora da provare)
+17. Posizione da Windows senza permessi, e del telefono da Telegram (da provare)
 
 ## Crediti
 

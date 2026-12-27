@@ -10,6 +10,7 @@ import json
 import logging
 import socket
 import subprocess
+import sys
 import webbrowser
 from collections import deque
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Coroutine
@@ -30,7 +31,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from jarvis.brain import Brain
 from jarvis.config import DATA_DIR, ConfigError, Settings
-from jarvis.places import user_location
+from jarvis.places import user_location, windows_position
 from jarvis.tools import fetch_weather, read_system_status
 
 log = logging.getLogger(__name__)
@@ -46,6 +47,8 @@ MAX_PENDING = 1000  # eventi in attesa prima di considerare bloccata una pagina
 LEVEL_INTERVAL = 1 / 30
 SYSTEM_INTERVAL = 5
 WEATHER_INTERVAL, WEATHER_RETRY = 30 * 60, 60
+POSITION_INTERVAL, POSITION_RETRY = 30 * 60, 60
+ASK_BROWSER = sys.platform != "win32"  # la posizione: Windows la dà senza chiedere
 
 SECURITY_HEADERS = {
     "Cache-Control": "no-cache",
@@ -135,6 +138,7 @@ class Panel:
         self._windows = 0  # pagine aperte su questo PC, senza contare il telefono
         self._orders: asyncio.Queue[str] = asyncio.Queue()  # close, restart o shutdown
         self._moved = asyncio.Event()
+        user_location.changed = self._moved.set
         routes = [
             Route("/events", self.events),
             Route("/month", self._month),
@@ -153,6 +157,8 @@ class Panel:
                 asyncio.create_task(self._update_system()),
                 asyncio.create_task(self._update_weather()),
             ]
+            if not ASK_BROWSER:
+                updates.append(asyncio.create_task(self._update_position()))
             try:
                 print(f"Pannello: {self._url}")
                 if window:
@@ -269,6 +275,7 @@ class Panel:
             "name": self._settings.name,
             "color": self._settings.color,
             "layout": self._settings.widgets,
+            "ask_position": ASK_BROWSER,
             "state": self._state,
             "loaded": self._loaded,
             "microphone": self._microphone_problem,
@@ -341,8 +348,7 @@ class Panel:
                 "latitude": int() | float() as latitude,
                 "longitude": int() | float() as longitude,
             } if abs(latitude) <= 90 and abs(longitude) <= 180:
-                if await user_location.move(latitude, longitude, from_phone):
-                    self._moved.set()
+                await user_location.move(latitude, longitude, from_phone)
                 return Response(status_code=204)
         if self.session is None:
             return PlainTextResponse(self.not_ready, 409)
@@ -391,6 +397,16 @@ class Panel:
             if self._pages:
                 await self._update_widget("system", lambda: asyncio.to_thread(read_system_status))
             await asyncio.sleep(SYSTEM_INTERVAL if self._pages else 1)
+
+    async def _update_position(self) -> None:
+        while True:
+            try:
+                await user_location.move(*await windows_position())
+                wait = POSITION_INTERVAL
+            except Exception as e:  # all'accensione la rete può non esserci ancora
+                log.warning("Windows non dà la posizione: %r", e)
+                wait = POSITION_RETRY
+            await asyncio.sleep(wait)
 
     async def _update_weather(self) -> None:
         async def read() -> dict[str, Any] | None:

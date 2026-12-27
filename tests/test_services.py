@@ -257,7 +257,10 @@ class FakeTelegram:
     """Il servizio: consegna gli aggiornamenti in coda e ricorda cosa gli viene mandato."""
 
     def __init__(self, *messages):
-        self.updates = [{"update_id": i, "message": m} for i, m in enumerate(messages, 10)]
+        self.updates = [
+            {"update_id": i, "edited_message" if "edit_date" in m else "message": m}
+            for i, m in enumerate(messages, 10)
+        ]
         self.sent, self.voices, self.offsets = [], [], []
 
     async def __call__(self, request):
@@ -287,8 +290,9 @@ def message(chat=42, kind="private", **content):
     return {"chat": {"id": chat, "type": kind}, **content}
 
 
-async def exchange(service, chat_id=42):
+async def exchange(service, chat_id=42, located=None):
     client = Telegram(TOKEN, chat_id)
+    client.located = located
     client._client = httpx2.AsyncClient(
         base_url=telegram.API, transport=httpx2.MockTransport(service)
     )
@@ -329,6 +333,31 @@ async def test_voice_messages_get_a_voice_answer():
     assert await exchange(service) == ["dal vocale"]
     assert [text for _, text in service.sent] == ["🎙️ dal vocale", "Risposta a dal vocale"]
     assert b"OggS" in service.voices[0]
+
+
+async def test_follows_the_live_location():
+    def position(chat=42, period=None, **content):
+        location = {"latitude": 45.4, "longitude": 11.9}
+        if period:
+            location["live_period"] = period
+        return message(chat=chat, message_id=1, date=1000, location=location, **content)
+
+    service = FakeTelegram(
+        position(),  # un punto fermo
+        position(period=3600),
+        position(period=3600, edit_date=1010),
+        position(chat=666, period=3600, edit_date=1015),
+        message(text="ciao corretto", edit_date=1016),
+        position(edit_date=1020),  # fine della condivisione
+    )
+    fixes = []
+
+    async def located(fix):
+        fixes.append((fix.when, fix.until))
+
+    assert await exchange(service, located=located) == []
+    assert fixes == [(1000, 4600), (1010, 4600), (1020, 0)]
+    assert [text.split()[0] for _, text in service.sent] == ["Per", "Ti"]
 
 
 async def test_pairing_tells_the_chat_number():
@@ -395,6 +424,7 @@ def test_services_exist_only_if_configured(tmp_path):
     others = [
         "search_web",
         "send_to_telegram",
+        "find_phone",
         "get_agenda",
         "get_mail",
         "get_news",

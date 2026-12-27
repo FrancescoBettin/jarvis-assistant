@@ -122,9 +122,11 @@ function tick() {
   setTimeout(tick, 1000 - now.getMilliseconds());
 }
 
-// Posizione: la dà il browser, che la prima volta chiede il permesso
+// Posizione: su Windows la legge Jarvis da sé, altrove la dà il browser, che chiede il permesso
 
-/** Edge ci mette qualche secondo a ricordarsi un permesso già dato: chiedendo subito, lo richiede. */
+let locating = false; // la si chiede al browser
+
+/** Il browser può metterci qualche secondo a ricordarsi un permesso già dato: chiedendo subito, lo richiede. */
 async function permissionLoaded() {
   const permission = await navigator.permissions.query({ name: "geolocation" });
   if (permission.state !== "prompt") return;
@@ -145,7 +147,7 @@ async function locate() {
       $("weather").hidden = false;
       $("weather").textContent =
         code === 1
-          ? "Per vedere il meteo, consenti la posizione a questa pagina e in Windows, alla voce Privacy e sicurezza."
+          ? "Per vedere il meteo, consenti la posizione a questa pagina."
           : "Meteo non disponibile: non riesco a trovare la posizione.";
     },
     { maximumAge: 10 * 60_000, timeout: 20_000 },
@@ -181,7 +183,9 @@ function showBackup(model) {
 }
 
 const handlers = {
-  snapshot({ state, loaded, microphone, models, backup, muted, hands_free, widgets }) {
+  snapshot({ state, loaded, microphone, models, backup, muted, hands_free, widgets, ask_position }) {
+    if (ask_position && !locating) locate();
+    locating = ask_position;
     if (widgets.memories) showMemories(widgets.memories);
     refreshCalendar();
     deaf = microphone;
@@ -224,9 +228,9 @@ $("status").textContent = "";
 connect({
   handlers,
   notify,
-  opened: locate, // anche dopo un riavvio di Jarvis
+  opened: () => (locating = false), // dopo un riavvio Jarvis non sa più dove si è
   lost() {
     if (document.body.dataset.state !== "offline" || !$("status").textContent) setState("offline");
   },
 });
-setInterval(locate, 30 * 60_000);
+setInterval(() => locating && locate(), 30 * 60_000);

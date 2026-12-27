@@ -25,6 +25,8 @@ from jarvis.mail import Mailbox, MailWatch, mail_tool
 from jarvis.news import News, news_tool
 from jarvis.notebook import SHOWN, Notebook, notebook_tools
 from jarvis.notices import EXPIRY_NOTICE, VOICE_HOURS, Notices
+from jarvis.phone_position import PhonePosition
+from jarvis.places import user_location
 from jarvis.reasoning import MAX_REMEMBERED, Outcome, Reasoner
 from jarvis.reminders import Reminders, reminder_tools
 from jarvis.search import can_search, search_tool
@@ -83,6 +85,9 @@ class Services:
             self.tools.append(search_tool(settings, guard))
         if self.telegram and self.telegram.paired:
             self.tools.append(telegram_tool(self.telegram))
+            phone = PhonePosition(data_dir / "telefono.json", user_location.move)
+            self.telegram.located = phone.update
+            self.tools.append(phone.tool())
         if self.agenda:
             self.tools.append(agenda_tool(self.agenda, guard, self.contacts))
         if self.contacts:
